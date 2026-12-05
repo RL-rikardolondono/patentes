@@ -194,9 +194,9 @@ const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<":
 function plantillaCorreo(titulo, cuerpo, boton) {
   return `<!doctype html><html><body style="margin:0;background:#F4F8FB;font-family:Arial,Helvetica,sans-serif;color:#1C2B39"><table width="100%" cellpadding="0" cellspacing="0" style="background:#F4F8FB;padding:24px 12px"><tr><td align="center">
   <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border:1px solid #DCE5EE;border-radius:12px;overflow:hidden">
-  <tr><td style="background:#0B4F8A;padding:18px 22px;color:#fff;font-size:22px;font-weight:bold">Patent-IA <span style="font-size:12px;font-weight:normal;opacity:.85">· SkyNet Genesis</span></td></tr>
-  <tr><td style="padding:22px"><h2 style="margin:0 0 12px;font-size:20px;color:#0B4F8A">${escH(titulo)}</h2>${cuerpo}
-  ${boton ? `<p style="margin:22px 0 6px"><a href="${escH(boton.url)}" style="background:#14A38B;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;display:inline-block">${escH(boton.texto)}</a></p>` : ""}</td></tr>
+  <tr><td style="background:#0B508B;padding:18px 22px;color:#fff;font-size:22px;font-weight:bold">Patent-IA <span style="font-size:12px;font-weight:normal;opacity:.85">· SkyNet Genesis</span></td></tr>
+  <tr><td style="padding:22px"><h2 style="margin:0 0 12px;font-size:20px;color:#0B508B">${escH(titulo)}</h2>${cuerpo}
+  ${boton ? `<p style="margin:22px 0 6px"><a href="${escH(boton.url)}" style="background:#1866B0;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;display:inline-block">${escH(boton.texto)}</a></p>` : ""}</td></tr>
   <tr><td style="padding:14px 22px;border-top:1px solid #DCE5EE;font-size:12px;color:#5D6B78">Patent-IA es un producto de SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 304 437 5758</td></tr></table></td></tr></table></body></html>`;
 }
 async function enviarCorreo(para, nombre, asunto, html) {

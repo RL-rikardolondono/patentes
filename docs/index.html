@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20200%20200%22%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%22192%22%20height%3D%22192%22%20rx%3D%2246%22%20fill%3D%22%231E3A4C%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2220%22%20fill%3D%22%23E0A21A%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2242%22%20r%3D%2213%22%20fill%3D%22%23E0A21A%22/%3E%3C/svg%3E"><meta name="theme-color" content="#0B4F8A">
+<meta name="robots" content="noindex,nofollow"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20200%20200%22%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%22192%22%20height%3D%22192%22%20rx%3D%2246%22%20fill%3D%22%231E3A4C%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2220%22%20fill%3D%22%23E0A21A%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2242%22%20r%3D%2213%22%20fill%3D%22%23E0A21A%22/%3E%3C/svg%3E"><meta name="theme-color" content="#0B508B">
 <style>html,body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 <script>window.PATENTIA_API="https://patentes-api-1e30.onrender.com";</script><script src="https://skynetgenesis.com/pago-exterior.js" defer></script>
 </head><body>
@@ -10,9 +10,9 @@
 <style>
 /* Layout: barra superior blanca fija + navegación por módulos; contenido en columna de 1180px; fichas de proyecto con sub-pestañas. Paleta SkyNet Genesis, solo modo claro. */
 :root{
-  --azul:#0B4F8A; --azul2:#1867B0; --verde:#14A38B; --verde-o:#0E8571; --wa:#1F8A4C;
+  --azul:#0B508B; --azul2:#1866B0; --verde:#1866B0; --verde-o:#13599C; --wa:#1F8A4C;
   --bg:#F4F8FB; --sup:#FFFFFF; --tx:#1C2B39; --tx2:#5D6B78; --borde:#DCE5EE;
-  --suave-a:#E8F1FA; --suave-v:#E3F6F2; --ambar:#B7791F; --ambar-s:#FDF3E1; --rojo:#C0392B; --rojo-s:#FBE9E7;
+  --suave-a:#E8F1FA; --suave-v:#E8F1FA; --ambar:#B7791F; --ambar-s:#FDF3E1; --rojo:#C0392B; --rojo-s:#FBE9E7;
   --f-tit:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --f-tx:"Public Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
   --r:10px; color-scheme:light;
@@ -153,7 +153,7 @@ fieldset.ev{border:1px solid var(--borde);border-radius:8px;padding:8px 12px;dis
 .salir{background:var(--rojo-s)!important;border-color:#F2C4BE!important;color:var(--rojo)!important;font-weight:700}
 .acceso h2{margin:0}
 .modal{max-height:88vh;overflow-y:auto}
-.toast{position:fixed;left:16px;right:16px;margin:0 auto;width:fit-content;bottom:calc(18px + env(safe-area-inset-bottom,0px));background:#0B4F8A;color:#fff;padding:14px 20px;border-radius:12px;font-size:16px;font-weight:700;line-height:1.35;z-index:120;max-width:min(560px,calc(100% - 32px));box-shadow:0 10px 30px rgba(11,79,138,.35)}
+.toast{position:fixed;left:16px;right:16px;margin:0 auto;width:fit-content;bottom:calc(18px + env(safe-area-inset-bottom,0px));background:#0B508B;color:#fff;padding:14px 20px;border-radius:12px;font-size:16px;font-weight:700;line-height:1.35;z-index:120;max-width:min(560px,calc(100% - 32px));box-shadow:0 10px 30px rgba(11,79,138,.35)}
 body.con-barra-demo .toast{bottom:calc(var(--barra,80px) + 12px)}
 @media (max-width:640px){body.con-barra-demo .toast{bottom:calc(var(--barra,80px) + 60px)}.barra-demo{font-size:13px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));gap:6px}.barra-demo .largo{display:none}}
 /* casillas, opciones, fechas y listas: fondo blanco y borde visible (nunca negro) */
@@ -886,7 +886,7 @@ function ojosClave(){for(const i of document.querySelectorAll('#main input[type=
 addEventListener("resize",()=>{const b=document.getElementById("barra-demo");if(b)document.body.style.setProperty("--barra",b.offsetHeight+"px")});
 function barraDemo(){let b=$("#barra-demo");if(!esDemo()){if(b)b.remove();document.body.classList.remove("con-barra-demo");return}if(!b){document.body.insertAdjacentHTML("beforeend",`<div id="barra-demo" class="barra-demo"><span><b>¿Quiere Patent-IA para su empresa?</b> ${DIAS_PRUEBA} días gratis<span class="largo">, sin tarjeta</span>.</span><span class="fila"><button class="btn acc peq" data-acc="irRegistro">Crear la cuenta de mi empresa</button><button class="btn sec peq" data-acc="verPlanes">Ver precios</button><a class="btn sec peq" target="_blank" rel="noopener" href="${WA+encodeURIComponent("Hola, quiero información de Patent-IA")}">Asesor</a></span></div>`)}document.body.classList.add("con-barra-demo");document.body.style.setProperty("--barra",b.offsetHeight+"px")}
 async function salirDeControl(){const sup=lsGet("patentia_token_super");try{await api("POST","/api/salir",{})}catch(e){}lsSet("patentia_token_super",null);TOKEN=sup||"";lsSet("patentia_token",sup||null);if(!sup)toast("Vuelva a entrar como Superadministrador.");setTimeout(()=>location.reload(),sup?0:1500)}
-function bannerControl(){return MODO_CONTROL?`<div class="alerta fila" role="status" style="justify-content:space-between;background:#E8F1FA;border-color:#0B4F8A;color:#0B4F8A"><span><b>Modo Superadministrador:</b> está dentro de <b>${esc(ORG?ORG.nombre:"")}</b> como administrador. No se paga, no se invitan usuarios, no se cambian claves, no se importa, no se escribe en la bitácora ni se gasta IA de la empresa.</span><button class="btn pri peq" data-acc="salirControl">Salir del modo administrador</button></div>`:""}
+function bannerControl(){return MODO_CONTROL?`<div class="alerta fila" role="status" style="justify-content:space-between;background:#E8F1FA;border-color:#0B508B;color:#0B508B"><span><b>Modo Superadministrador:</b> está dentro de <b>${esc(ORG?ORG.nombre:"")}</b> como administrador. No se paga, no se invitan usuarios, no se cambian claves, no se importa, no se escribe en la bitácora ni se gasta IA de la empresa.</span><button class="btn pri peq" data-acc="salirControl">Salir del modo administrador</button></div>`:""}
 function quienSoy(){const q=$("#quien");if(!q)return;q.innerHTML=YO&&(MODO!=="claude"||ORG)?`<b>${esc(MODO_CONTROL?"Superadministrador":YO.nombre||"")}</b><span>${esc(SUPER?"Superadministrador":MODO_CONTROL?"en "+(ORG?ORG.nombre:""):(ROL_NOM[YO.rol]||"")+(ORG&&ORG.nombre?" · "+ORG.nombre:""))}</span>`:"";q.hidden=!q.innerHTML}
 function bannerDemo(){if(!esDemo())return"";return`<div class="demo-cta fila" style="justify-content:space-between"><span>Está en la <b>demostración</b> de Patent-IA. Ver como: <select id="rolDemo">${["admin","investigador","consulta"].map(r=>`<option value="${r}" ${YO.rol===r?"selected":""}>${ROL_NOM[r]}</option>`).join("")}</select></span><button class="btn acc" data-acc="irRegistro">¡Quiero Patent-IA ya para mi empresa!</button></div>`}
 
@@ -1544,7 +1544,7 @@ function textoAHtml(txt,p,ficha,firmas){const L=String(txt).split("\n");let h=""
   if(t.startsWith("# "))h+=`<h1>${esc(t.slice(2))}</h1>`;else if(t.startsWith("## "))h+=`<h2>${esc(t.slice(3))}</h2>`;else if(t.trim())h+=`<p>${esc(t)}</p>`}
  if(enLista)h+="</ul>";
  const fig=ficha&&dibujosDe(p)[0]?`<div class="fig"><img alt="" src="${imgDib(dibujosDe(p)[0])}"></div>`:"";
- const css=ficha?`body{font-family:"Public Sans",Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 22px;color:#1C2B39;line-height:1.5}h1{font-family:"Barlow Condensed",Arial Narrow,sans-serif;color:#0B4F8A;font-size:34px;margin:0 0 6px}h2{font-family:"Barlow Condensed",Arial Narrow,sans-serif;color:#0E8571;font-size:19px;text-transform:uppercase;letter-spacing:.5px;margin:18px 0 4px;border-bottom:2px solid #E3F6F2}.fig{text-align:center;margin:10px 0}.fig img{max-height:260px}ul{margin:4px 0;padding-left:20px}.top{height:6px;background:linear-gradient(90deg,#0B4F8A,#14A38B);margin-bottom:18px}`
+ const css=ficha?`body{font-family:"Public Sans",Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 22px;color:#1C2B39;line-height:1.5}h1{font-family:"Barlow Condensed",Arial Narrow,sans-serif;color:#0B508B;font-size:34px;margin:0 0 6px}h2{font-family:"Barlow Condensed",Arial Narrow,sans-serif;color:#13599C;font-size:19px;text-transform:uppercase;letter-spacing:.5px;margin:18px 0 4px;border-bottom:2px solid #E8F1FA}.fig{text-align:center;margin:10px 0}.fig img{max-height:260px}ul{margin:4px 0;padding-left:20px}.top{height:6px;background:linear-gradient(90deg,#0B508B,#1866B0);margin-bottom:18px}`
   :`body{font-family:Arial,sans-serif;max-width:760px;margin:30px auto;padding:0 22px;line-height:1.6;color:#000}h1{font-size:18px;text-align:center}h2{font-size:14px;margin:16px 0 4px}p{text-align:justify;white-space:pre-wrap;margin:0 0 8px}.c{border:1px solid #000;padding:6px;text-align:center;font-size:12px;font-weight:bold}`;
  return`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc((L.find(x=>x.startsWith("# "))||"#  Documento").slice(2))}</title><style>${css}.pie{margin-top:36px;border-top:1px solid #DCE5EE;font-size:11px;text-align:center;padding-top:6px;color:#5D6B78}</style></head><body>${ficha?`<div class="top"></div>`:`<div class="c">MODELO PARA REVISIÓN DE UN ABOGADO ANTES DE FIRMAR</div>`}${ficha?h.replace("</h1>","</h1>"+fig):h}${firmasHtml(firmas)}<div class="pie">Generado con Patent-IA — SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 3044375758 · ${new Date().toLocaleDateString("es-CO")}</div></body></html>`}
 async function genFicha(id){const p=proy(id);await conIA("ficha"+id,async()=>{
@@ -1862,11 +1862,11 @@ function cargarJsPDF(){if(window.jspdf&&window.jspdf.jsPDF)return Promise.resolv
  _jspdf=new Promise((ok,no)=>{const s=document.createElement("script");s.src=REMOTO?"jspdf-2.5.1.min.js":"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";s.onload=()=>window.jspdf&&window.jspdf.jsPDF?ok(window.jspdf.jsPDF):no(new Error("pdf"));s.onerror=()=>{_jspdf=null;no(new Error("No se pudo preparar el PDF. Revise su conexión e intente de nuevo."))};document.head.append(s)});return _jspdf}
 const pdfTxt=t=>String(t??"").replace(/[→←]/g,"-").replace(/[✓✔]/g,"Sí").replace(/[^\u0000-ÿ–—‘’“”•…€]/g,"").replace(/\s+\n/g,"\n");
 async function pdfNuevo(titulo,sub){const J=await cargarJsPDF();const d=new J({unit:"mm",format:"letter"});const W=d.internal.pageSize.getWidth(),H=d.internal.pageSize.getHeight();let y=0;
- const banda=()=>{d.setFillColor(11,79,138);d.rect(0,0,W*.62,3,"F");d.setFillColor(20,163,139);d.rect(W*.62,0,W*.38,3,"F");y=16};
+ const banda=()=>{d.setFillColor(11,79,138);d.rect(0,0,W*.62,3,"F");d.setFillColor(24,102,176);d.rect(W*.62,0,W*.38,3,"F");y=16};
  const P={d,W,H,
   nueva(){d.addPage();banda()},hay(h){if(y+h>H-16)P.nueva()},sp(n){y+=n},
   h1(t){P.hay(16);d.setFont("helvetica","bold");d.setFontSize(19);d.setTextColor(11,79,138);for(const l of d.splitTextToSize(pdfTxt(t),W-30)){d.text(l,15,y);y+=8}},
-  h2(t){P.hay(14);y+=3;d.setFont("helvetica","bold");d.setFontSize(12);d.setTextColor(14,133,113);d.text(pdfTxt(t).toUpperCase(),15,y);d.setDrawColor(200,236,228);d.setLineWidth(.5);d.line(15,y+1.6,W-15,y+1.6);y+=7},
+  h2(t){P.hay(14);y+=3;d.setFont("helvetica","bold");d.setFontSize(12);d.setTextColor(19,89,156);d.text(pdfTxt(t).toUpperCase(),15,y);d.setDrawColor(200,236,228);d.setLineWidth(.5);d.line(15,y+1.6,W-15,y+1.6);y+=7},
   p(t,o={}){const s=o.s||10;d.setFont("helvetica",o.b?"bold":"normal");d.setFontSize(s);const c=o.c||[28,43,57];d.setTextColor(...c);for(const l of d.splitTextToSize(pdfTxt(t),W-30-(o.x||0))){P.hay(s*.45);d.text(l,15+(o.x||0),y);y+=s*.43+.5}y+=o.after??1.2},
   kpis(L){const n=L.length,w=(W-30-(n-1)*4)/n;P.hay(20);L.forEach(([l,v],i)=>{const x=15+i*(w+4);d.setFillColor(243,247,251);d.setDrawColor(220,229,238);d.roundedRect(x,y,w,17,2,2,"FD");d.setFont("helvetica","normal");d.setFontSize(8);d.setTextColor(93,107,120);d.text(pdfTxt(l),x+3,y+5);d.setFont("helvetica","bold");d.setFontSize(13);d.setTextColor(11,79,138);d.text(pdfTxt(String(v)),x+3,y+13)});y+=21},
   tabla(cols,filas,anchos){const tot=anchos.reduce((a,b)=>a+b,0);const A=anchos.map(a=>a/tot*(W-30));
@@ -1874,7 +1874,7 @@ async function pdfNuevo(titulo,sub){const J=await cargarJsPDF();const d=new J({u
    cab();d.setFont("helvetica","normal");d.setFontSize(8.2);
    filas.forEach((f,ri)=>{const L=f.map((c,i)=>d.splitTextToSize(pdfTxt(c),A[i]-3));const h=Math.max(...L.map(l=>l.length))*3.5+1.6;if(y+h>H-16){P.nueva();cab();d.setFont("helvetica","normal");d.setFontSize(8.2)}
     if(ri%2){d.setFillColor(246,249,252);d.rect(15,y-3.2,W-30,h,"F")}d.setTextColor(28,43,57);let x=15;L.forEach((l,i)=>{d.text(l,x+1.5,y);x+=A[i]});y+=h});y+=3}};
- banda();d.setFont("helvetica","bold");d.setFontSize(9);d.setTextColor(14,133,113);d.text("PATENT-IA · SKYNET GENESIS",15,y);y+=8;P.h1(titulo);if(sub)P.p(sub,{c:[93,107,120],s:10.5});y+=2;return P}
+ banda();d.setFont("helvetica","bold");d.setFontSize(9);d.setTextColor(19,89,156);d.text("PATENT-IA · SKYNET GENESIS",15,y);y+=8;P.h1(titulo);if(sub)P.p(sub,{c:[93,107,120],s:10.5});y+=2;return P}
 function pdfCerrar(P,nombre){const d=P.d;const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.6);d.setTextColor(93,107,120);d.text(pdfTxt(`Generado con Patent-IA — SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 304 437 5758 · ${new Date().toLocaleDateString("es-CO")} · Página ${i} de ${n}`),P.W/2,P.H-8,{align:"center"})}
  return bajar(nombre,d.output("blob"))}
 function nombreArchivoSeguro(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"documento"}
