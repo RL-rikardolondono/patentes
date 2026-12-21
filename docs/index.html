@@ -440,7 +440,7 @@ function render(){enRender=true;try{vaciarPendientes()}finally{enRender=false}ca
  else{if((vista==="grupos"&&!modOn("grupos"))||(vista==="licencias"&&!modOn("licencias"))||(vista==="vigilancia"&&!modOn("vigilancia"))||(esCliente()&&!["tablero","proyectos","proyecto","tramites","empresa"].includes(vista))||(vista==="empresa"&&MODO==="claude"))vista="tablero";h=({tablero:vTablero,proyectos:vProyectos,proyecto:vProyecto,ideas:sample?vIdeas:vIdeasGuia,grupos:vGrupos,tramites:vTramites,licencias:vLicencias,vigilancia:vVigilancia,empresa:vEmpresa}[vista]||vTablero)()}
  if(!db&&cargado&&MODO==="claude")h=`<div class="aviso">Modo de prueba: los cambios no se guardarán al cerrar. Abra la app desde su enlace en Claude para guardar sus proyectos.</div>`+h;
  if(cargado&&!SUPER)h=bannerControl()+bannerDemo()+bannerPago()+(soloLectura()?(esCliente()?`<div class="aviso">Usted ve los proyectos de <b>${esc((YO.titulares||[]).map(t=>titularesLista().find(x=>x.toLowerCase()===t)||t).join(", "))}</b> que lleva ${esc(ORG?ORG.nombre:"")}: sus plazos, documentos y archivos. Puede consultarlos y descargarlos, pero no hacer cambios.</div>`:`<div class="aviso">Su usuario es de <b>solo consulta</b>: puede ver todo, pero no hacer cambios.</div>`):"")+h;
- m.innerHTML=h+`<div class="pie">Patent-IA — SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 3044375758</div>`;
+ m.innerHTML=h+`<div class="pie">Patent-IA — SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 3044375758</div>`;
  restaurarTmp();ui.ctxPrev=ctxActual();
  if(fid){const n=document.getElementById(fid);if(n&&n!==document.activeElement){n.focus({preventScroll:true});try{if(ss!==null)n.setSelectionRange(ss,se)}catch(e){}}}
 }
@@ -766,7 +766,7 @@ function pCuenta(){return`<section class="panel"><h3>Mi cuenta</h3><p style="mar
  ${esDemo()?`<p class="ayuda">En la demostración no se cambian claves.</p>`:`<div class="campos" style="margin-top:12px;max-width:620px"><label class="c">Clave actual<input type="password" id="mc-actual" autocomplete="current-password"></label><label class="c">Clave nueva (10 o más, con letras y números)<input type="password" id="mc-nueva" autocomplete="new-password"></label><label class="c">Repita la clave nueva<input type="password" id="mc-nueva2" autocomplete="new-password"></label></div>
  <div class="fila" style="margin-top:12px"><button class="btn acc" data-acc="cambiarClave">Cambiar mi clave</button></div>`}</section>
  <section class="panel"><h3>📘 Manual del usuario</h3><p class="ayuda" style="margin-top:-6px">Paso a paso de su trabajo en Patent-IA, en PDF. Gratis con su cuenta.</p><div class="fila"><button class="btn acc" data-acc="manual" data-p="${esc(YO&&YO.rol||"general")}">Descargar mi manual (${esc(ROL_NOM[YO&&YO.rol]||"")})</button><button class="btn sec" data-acc="manual" data-p="general">Manual general</button></div></section>
- <section class="panel"><h3>Soporte</h3><p style="margin:0">contacto@skynetgenesis.com · <a target="_blank" rel="noopener" href="${WA+encodeURIComponent("Hola, necesito ayuda con Patent-IA")}">WhatsApp 304 437 5758</a></p></section>`}
+ <section class="panel"><h3>Soporte</h3><p style="margin:0">soporte@skynetgenesis.com · <a target="_blank" rel="noopener" href="${WA+encodeURIComponent("Hola, necesito ayuda con Patent-IA")}">WhatsApp 304 437 5758</a></p></section>`}
 function pUsuarios(){const L=ui.usuarios;if(!L&&!esDemo()){cargarUsuarios();return`<div class="vacio">Cargando usuarios…</div>`}
  const lista=esDemo()?DEMO_USUARIOS:L;
  return`<section class="panel"><div class="cab"><div><h3>Usuarios de ${esc(ORG?ORG.nombre:"")}</h3><p class="ayuda">Usuarios ilimitados sin costo adicional. Cada persona entra con su correo y su propia clave.</p></div></div>
@@ -830,7 +830,7 @@ function pantallaAcceso(modo,msg,extra){modo=modo||"entrar";$("#nav").innerHTML=
   <p class="ayuda" style="margin:0"><a target="_blank" rel="noopener" href="${WA+encodeURIComponent("Hola, quiero información de Patent-IA")}">Hablar con un asesor</a></p>`}
  else if(modo==="clave")h=`<h2>${extra&&extra.tipo==="invitacion"?"Cree su clave":"Cree una clave nueva"}</h2><p class="ayuda" style="margin:0">Mínimo 10 caracteres, con letras y números. Escríbala dos veces.</p><form id="f-acc" class="campos" style="grid-template-columns:1fr" novalidate><label class="c">Clave nueva<input type="password" id="acc-clave" autocomplete="new-password"></label><label class="c">Repita la clave<input type="password" id="acc-clave2" autocomplete="new-password"></label><div class="fila"><button class="btn acc" type="submit">Guardar mi clave</button><button type="button" class="btn sec" data-acc="accVolver">Cancelar</button></div></form>`;
  else if(modo==="resultado")h=`<h2>${esc(extra.titulo)}</h2><p style="margin:0">${extra.html}</p><div class="fila">${extra.botones||`<button class="btn acc" data-acc="accVolver">Ir a entrar</button>`}</div>`;
- $("#main").innerHTML=`<section class="panel acceso" style="max-width:480px;margin:5vh auto;width:100%;display:flex;flex-direction:column;gap:12px">${h}</section><div class="pie">Patent-IA — SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 3044375758 · <button type="button" class="acceso-sg" data-acc="accesoSkynet">Acceso SkyNet Genesis</button></div>`;ojosClave();
+ $("#main").innerHTML=`<section class="panel acceso" style="max-width:480px;margin:5vh auto;width:100%;display:flex;flex-direction:column;gap:12px">${h}</section><div class="pie">Patent-IA — SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 3044375758 · <button type="button" class="acceso-sg" data-acc="accesoSkynet">Acceso SkyNet Genesis</button></div>`;ojosClave();
  pantallaAcceso.modo=modo;pantallaAcceso.extra=extra;
  const f=$("#f-acc");if(f){f.querySelector("input")?.focus();f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector("button[type=submit]");b.disabled=true;try{await enviarAcceso(modo,extra)}catch(er){toast(er.message||"No se pudo completar.")}finally{b.disabled=false}}}}
 async function enviarAcceso(modo,extra){const v=id=>($("#"+id)?.value||"").trim();
@@ -1522,7 +1522,7 @@ ${est}. Inventor: ${d.inv}. Titular: ${d.sol}.
 ${f.oferta||"Licencia exclusiva o no exclusiva para fabricar y vender, con pago inicial y regalías sobre ventas. Abiertos a acuerdos de fabricación conjunta."}
 
 ## Contacto
-SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 3044375758`}
+SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 3044375758`}
 
 function pDocs(p){const tipo=ui.docTipo||"nda";const lics=S.licencias.filter(l=>l.proyectoId===p.id);const docs=S.documentos.filter(x=>x.proyectoId===p.id).sort((a,b)=>((b.fecha||"")+(b.creado||"")).localeCompare((a.fecha||"")+(a.creado||"")));const oc=ui.ocupado["ficha"+p.id];
  const nec=tipo==="nda"||tipo==="licencia";const rad=!!p.fechaRadicacion;
@@ -1547,7 +1547,7 @@ function textoAHtml(txt,p,ficha,firmas){const L=String(txt).split("\n");let h=""
  const fig=ficha&&dibujosDe(p)[0]?`<div class="fig"><img alt="" src="${imgDib(dibujosDe(p)[0])}"></div>`:"";
  const css=ficha?`body{font-family:"Public Sans",Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 22px;color:#1C2B39;line-height:1.5}h1{font-family:"Barlow Condensed",Arial Narrow,sans-serif;color:#0B508B;font-size:34px;margin:0 0 6px}h2{font-family:"Barlow Condensed",Arial Narrow,sans-serif;color:#13599C;font-size:19px;text-transform:uppercase;letter-spacing:.5px;margin:18px 0 4px;border-bottom:2px solid #E8F1FA}.fig{text-align:center;margin:10px 0}.fig img{max-height:260px}ul{margin:4px 0;padding-left:20px}.top{height:6px;background:linear-gradient(90deg,#0B508B,#1866B0);margin-bottom:18px}`
   :`body{font-family:Arial,sans-serif;max-width:760px;margin:30px auto;padding:0 22px;line-height:1.6;color:#000}h1{font-size:18px;text-align:center}h2{font-size:14px;margin:16px 0 4px}p{text-align:justify;white-space:pre-wrap;margin:0 0 8px}.c{border:1px solid #000;padding:6px;text-align:center;font-size:12px;font-weight:bold}`;
- return`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc((L.find(x=>x.startsWith("# "))||"#  Documento").slice(2))}</title><style>${css}.pie{margin-top:36px;border-top:1px solid #DCE5EE;font-size:11px;text-align:center;padding-top:6px;color:#5D6B78}</style></head><body>${ficha?`<div class="top"></div>`:`<div class="c">MODELO PARA REVISIÓN DE UN ABOGADO ANTES DE FIRMAR</div>`}${ficha?h.replace("</h1>","</h1>"+fig):h}${firmasHtml(firmas)}<div class="pie">Generado con Patent-IA — SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 3044375758 · ${new Date().toLocaleDateString("es-CO")}</div></body></html>`}
+ return`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc((L.find(x=>x.startsWith("# "))||"#  Documento").slice(2))}</title><style>${css}.pie{margin-top:36px;border-top:1px solid #DCE5EE;font-size:11px;text-align:center;padding-top:6px;color:#5D6B78}</style></head><body>${ficha?`<div class="top"></div>`:`<div class="c">MODELO PARA REVISIÓN DE UN ABOGADO ANTES DE FIRMAR</div>`}${ficha?h.replace("</h1>","</h1>"+fig):h}${firmasHtml(firmas)}<div class="pie">Generado con Patent-IA — SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 3044375758 · ${new Date().toLocaleDateString("es-CO")}</div></body></html>`}
 async function genFicha(id){const p=proy(id);await conIA("ficha"+id,async()=>{
  const r=await sample.json(`${BASE}\n\nEscribe el contenido de una ficha comercial de UNA página para presentar este invento a gerentes de empresas que podrían licenciarlo o fabricarlo. Tono profesional y concreto, sin exagerar ni prometer cifras que no constan. No reveles detalles técnicos finos que permitan copiarlo (solo el principio general).\n\n${contextoProy(p)}\nResponde SOLO con un objeto JSON: {"titulo": string comercial corto, "gancho": string (una frase), "problema": string (2-3 frases), "solucion": string (2-3 frases), "ventajas": [4 strings cortos], "mercado": string (2 frases), "aplicaciones": [3 strings], "oferta": string (qué se ofrece: licencia, fabricación, etc.)}.`);
  ui.docTexto=plantillaFicha(p,r)})}
@@ -1645,7 +1645,7 @@ function exportar(id){const p=proy(id);const b=p.borrador||{};
 <div class="c">BORRADOR CONFIDENCIAL — NO DIVULGAR ANTES DE RADICAR</div><h1>${esc(b.titulo||p.titulo)}</h1><div class="m">${esc(p.modalidad)} · ${esc(p.codigo)}<br>Inventor(es): ${esc(p.inventores)} · Solicitante: ${esc(p.solicitante)}${p.expediente?"<br>Expediente SIC: "+esc(p.expediente):""}</div>
 ${SECCIONES.filter(([k])=>k!=="titulo"&&b[k]).map(([k,l])=>`<h2>${l}</h2><pre>${esc(b[k])}</pre>`).join("")}
 ${dibujosDe(p).length?`<h2>Dibujos</h2>${dibujosDe(p).map((d,i)=>`<div class="fig"><img alt="" src="${imgDib(d)}"><div><b>FIG. ${i+1}</b></div></div>`).join("")}`:""}
-<div class="pie">Generado con Patent-IA — SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 3044375758 · ${new Date().toLocaleDateString("es-CO")}</div></body></html>`;
+<div class="pie">Generado con Patent-IA — SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 3044375758 · ${new Date().toLocaleDateString("es-CO")}</div></body></html>`;
  bajar(`${p.codigo}_borrador.html`,html)}
 async function bajar(nombre,data){if(!downloads){toast("Las descargas no están disponibles en esta vista.");return}try{await downloads.save({filename:nombre,data});toast("Archivo listo")}catch(e){if(e&&e.code==="declined")return;toast("No se pudo descargar el archivo.")}}
 
@@ -1808,7 +1808,7 @@ function estado(cls,txt){const e=$("#estado");e.className="estado "+cls;e.queryS
 async function iniciar(){
  if(REMOTO){await iniciarRemoto();return}
  if(window.PATENTIA_DEMO){downloads=descargasLocales;try{const d=await window.claude?.use?.("downloads");if(d)downloads=d}catch(e){}iniciarDemo();return}
- MODO="claude";ORG={id:"skynet",nombre:"SkyNet Genesis",modulos:Object.fromEntries(Object.keys(MOD_INFO).map(m=>[m,true])),pago:{estado:"activa"},valor:PRECIOS.mensual,interna:true};YO={id:"local",nombre:"Ricardo Londoño González",email:"contacto@skynetgenesis.com",rol:"admin"};
+ MODO="claude";ORG={id:"skynet",nombre:"SkyNet Genesis",modulos:Object.fromEntries(Object.keys(MOD_INFO).map(m=>[m,true])),pago:{estado:"activa"},valor:PRECIOS.mensual,interna:true};YO={id:"local",nombre:"Ricardo Londoño González",email:"soporte@skynetgenesis.com",rol:"admin"};
  const c=window.claude;
  const [d,s,dl,as]=await Promise.all([c?.use?.("db"),c?.use?.("sample"),c?.use?.("downloads"),c?.use?.("assets")].map(p=>Promise.resolve(p).catch(()=>null)));
  db=d||null;sample=s||null;downloads=dl||null;assets=as||null;
@@ -1876,7 +1876,7 @@ async function pdfNuevo(titulo,sub){const J=await cargarJsPDF();const d=new J({u
    filas.forEach((f,ri)=>{const L=f.map((c,i)=>d.splitTextToSize(pdfTxt(c),A[i]-3));const h=Math.max(...L.map(l=>l.length))*3.5+1.6;if(y+h>H-16){P.nueva();cab();d.setFont("helvetica","normal");d.setFontSize(8.2)}
     if(ri%2){d.setFillColor(246,249,252);d.rect(15,y-3.2,W-30,h,"F")}d.setTextColor(28,43,57);let x=15;L.forEach((l,i)=>{d.text(l,x+1.5,y);x+=A[i]});y+=h});y+=3}};
  banda();d.setFont("helvetica","bold");d.setFontSize(9);d.setTextColor(19,89,156);d.text("PATENT-IA · SKYNET GENESIS",15,y);y+=8;P.h1(titulo);if(sub)P.p(sub,{c:[93,107,120],s:10.5});y+=2;return P}
-function pdfCerrar(P,nombre){const d=P.d;const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.6);d.setTextColor(93,107,120);d.text(pdfTxt(`Generado con Patent-IA — SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 304 437 5758 · ${new Date().toLocaleDateString("es-CO")} · Página ${i} de ${n}`),P.W/2,P.H-8,{align:"center"})}
+function pdfCerrar(P,nombre){const d=P.d;const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFont("helvetica","normal");d.setFontSize(7.6);d.setTextColor(93,107,120);d.text(pdfTxt(`Generado con Patent-IA — SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 304 437 5758 · ${new Date().toLocaleDateString("es-CO")} · Página ${i} de ${n}`),P.W/2,P.H-8,{align:"center"})}
  return bajar(nombre,d.output("blob"))}
 function nombreArchivoSeguro(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"documento"}
 
@@ -2295,7 +2295,7 @@ async function pdfSIC(p,parte){const J=await cargarJsPDF();const d=new J({unit:"
    y+=3;sub("Inventores");parr(lineas(x.inventores).join("\n")||p.inventores||"—");
    sub("Tasas (referencia)");parr((TASAS_REF[k]||[]).map(([l,v])=>`${l}: ${cop(v)}`).join("\n")+"\n"+TASAS_REF.nota);
    const Q=calidad(p);sub("Revisión de calidad");parr(Q.length?Q.map(q=>"Pendiente: "+q.msg).join("\n"):"Sin observaciones. Hágalo revisar por su agente o abogado antes de radicar.");
-   d.setFontSize(8);d.setTextColor(93,107,120);d.text(pdfTxt("Preparado con Patent-IA — SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 304 437 5758"),W/2,H-12,{align:"center"});d.setTextColor(0)}
+   d.setFontSize(8);d.setTextColor(93,107,120);d.text(pdfTxt("Preparado con Patent-IA — SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 304 437 5758"),W/2,H-12,{align:"center"});d.setTextColor(0)}
   if(s==="descripcion"){tit("Descripción");d.setFont("helvetica","bold");d.setFontSize(11);for(const l of d.splitTextToSize(pdfTxt((b.titulo||p.titulo||"").toUpperCase()),an)){d.text(l,W/2,y,{align:"center"});y+=6}y+=4;
    sub("Campo técnico");parr(b.campo,1);sub("Antecedentes");parr(b.antecedentes,1);sub("Problema técnico");parr(b.problema,1);if(String(b.dibujosDesc||"").trim()){sub("Breve descripción de las figuras");parr(b.dibujosDesc,1)}sub("Descripción detallada");parr(b.descripcion,1);if(String(b.referencias||"").trim()){sub("Lista de números de referencia");parr(b.referencias,0)}}
   if(s==="reivindicaciones"){tit("Reivindicaciones");parr(b.reivindicaciones,0)}

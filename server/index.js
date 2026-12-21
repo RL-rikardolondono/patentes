@@ -197,7 +197,7 @@ function plantillaCorreo(titulo, cuerpo, boton) {
   <tr><td style="background:#0B508B;padding:18px 22px;color:#fff;font-size:22px;font-weight:bold">Patent-IA <span style="font-size:12px;font-weight:normal;opacity:.85">· SkyNet Genesis</span></td></tr>
   <tr><td style="padding:22px"><h2 style="margin:0 0 12px;font-size:20px;color:#0B508B">${escH(titulo)}</h2>${cuerpo}
   ${boton ? `<p style="margin:22px 0 6px"><a href="${escH(boton.url)}" style="background:#1866B0;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;display:inline-block">${escH(boton.texto)}</a></p>` : ""}</td></tr>
-  <tr><td style="padding:14px 22px;border-top:1px solid #DCE5EE;font-size:12px;color:#5D6B78">Patent-IA es un producto de SkyNet Genesis · contacto@skynetgenesis.com · WhatsApp 304 437 5758</td></tr></table></td></tr></table></body></html>`;
+  <tr><td style="padding:14px 22px;border-top:1px solid #DCE5EE;font-size:12px;color:#5D6B78">Patent-IA es un producto de SkyNet Genesis · soporte@skynetgenesis.com · WhatsApp 304 437 5758</td></tr></table></td></tr></table></body></html>`;
 }
 async function enviarCorreo(para, nombre, asunto, html) {
   if (!BREVO_KEY) { log("[correo simulado]", para, asunto); return false; }
@@ -265,7 +265,7 @@ async function sesion(req, res, next) {
     const { rows } = await q("select u.*, s.control from sesiones s join usuarios u on u.id=s.usuario_id where s.token_hash=$1 and s.expira>now()", [sha(tk)]);
     if (!rows.length) return err(res, 401, "Su sesión terminó. Vuelva a entrar.");
     const u = rows[0]; if (!u.activo) return err(res, 401, "Su usuario está desactivado.");
-    if (u.bloqueo_motivo) return err(res, 401, "Su usuario está bloqueado por SkyNet Genesis. Escríbanos a contacto@skynetgenesis.com.");
+    if (u.bloqueo_motivo) return err(res, 401, "Su usuario está bloqueado por SkyNet Genesis. Escríbanos a soporte@skynetgenesis.com.");
     req.tk = sha(tk);
     if (u.control) { // Superadministrador dentro de una empresa, con funciones de administrador (la sesión, no el usuario, lleva el modo)
       if (!(u.rol === "super" && u.org_id === "plataforma")) return err(res, 401, "Sesión no válida.");
@@ -322,7 +322,7 @@ app.post("/api/login", envolver(async (req, res) => {
     return err(res, quedan > 0 ? 400 : 429, quedan > 0 ? `Correo o clave incorrectos. Le quedan ${quedan} intento(s). Si aún no ha creado su clave, use "¿Olvidó su clave?".` : 'Correo o clave incorrectos. Por seguridad el ingreso quedó bloqueado 15 minutos. Use "¿Olvidó su clave?" si no la recuerda.'); }
   bloqueos.delete(kEm); for (const k of ["ip|" + ip, "em|" + email]) { const b = bloqueos.get(k); if (b) b.n = Math.max(0, b.n - 1); } // un ingreso correcto no cuenta como intento
   if (!rows[0].activo) return err(res, 400, "Este usuario está desactivado. Hable con el administrador de su empresa.");
-  if (rows[0].bloqueo_motivo) return err(res, 403, "Este usuario está bloqueado por SkyNet Genesis. Escríbanos a contacto@skynetgenesis.com o al WhatsApp 304 437 5758.");
+  if (rows[0].bloqueo_motivo) return err(res, 403, "Este usuario está bloqueado por SkyNet Genesis. Escríbanos a soporte@skynetgenesis.com o al WhatsApp 304 437 5758.");
   const tk = nuevoToken(); await q("insert into sesiones(token_hash,usuario_id,expira) values($1,$2,now()+interval '30 days')", [sha(tk), rows[0].id]);
   await q("delete from sesiones where usuario_id=$1 and token_hash not in (select token_hash from sesiones where usuario_id=$1 order by expira desc limit 10)", [rows[0].id]);
   res.json({ token: tk });
@@ -953,7 +953,7 @@ app.get("/api/manual", sesion, envolver(async (req, res) => {
   const permitidos = req.super ? Object.keys(MANUALES) : ["general", req.u.rol];
   if (!permitidos.includes(p)) return err(res, 403, "Ese manual no es de su perfil.");
   const { rows } = await q("select pdf from manuales where clave=$1", [p]);
-  if (!rows.length) return err(res, 404, "El manual aún no está disponible. Escríbanos a contacto@skynetgenesis.com.");
+  if (!rows.length) return err(res, 404, "El manual aún no está disponible. Escríbanos a soporte@skynetgenesis.com.");
   res.setHeader("Content-Type", "application/pdf"); res.setHeader("Content-Disposition", `inline; filename="${MANUALES[p]}-Patent-IA.pdf"`); res.send(rows[0].pdf);
 }));
 app.get("/api/super/manuales", sesion, soloSuper, envolver(async (req, res) => { const { rows } = await q("select clave, actualizado, length(pdf) bytes from manuales"); res.json({ manuales: rows, claves: MANUALES }); }));
