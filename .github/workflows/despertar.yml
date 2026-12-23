@@ -7,7 +7,7 @@
 # el trabajo) y se agregaron Estrategia-IA, Inventario-IA y Cumple-IA (antes en
 # cron-job.org, que los desactivó por la página de "Application loading").
 # 23 dic 2026: Patent-IA, Agenda-IA, DondeEstudiar-IA y Gobierno-IA pasaron a Azure
-# (no se duermen) y se quitaron de la lista.
+# (no se duermen) y se quitaron de la lista. Luego también Centinela-IA.
 name: Despertar servidores
 on:
   schedule:
@@ -21,7 +21,6 @@ jobs:
       - name: Despertar cada servidor
         run: |
           URLS="
-          https://centinela-sst-api.onrender.com/api/ping
           https://clinica-ia-ho79.onrender.com/api/ping
           https://diligencia-api.onrender.com/api/ping
           https://factura-ia-jf8b.onrender.com/api/ping
