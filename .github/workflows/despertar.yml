@@ -6,6 +6,8 @@
 # 16 nov 2026: se quitó enfermeria-api (suspendido en Render: hacía fallar todo
 # el trabajo) y se agregaron Estrategia-IA, Inventario-IA y Cumple-IA (antes en
 # cron-job.org, que los desactivó por la página de "Application loading").
+# 23 dic 2026: Patent-IA, Agenda-IA, DondeEstudiar-IA y Gobierno-IA pasaron a Azure
+# (no se duermen) y se quitaron de la lista.
 name: Despertar servidores
 on:
   schedule:
@@ -22,8 +24,6 @@ jobs:
           https://centinela-sst-api.onrender.com/api/ping
           https://clinica-ia-ho79.onrender.com/api/ping
           https://diligencia-api.onrender.com/api/ping
-          https://patentes-api-1e30.onrender.com/api/ping
-          https://agenda-ia-api.onrender.com/api/ping
           https://factura-ia-jf8b.onrender.com/api/ping
           https://contable-ia.onrender.com/api/ping
           https://iglesia-ia.onrender.com/api/ping
@@ -32,8 +32,6 @@ jobs:
           https://neuroguia-api-bmg2.onrender.com/api/ping
           https://familiasalud-api.onrender.com/api/ping
           https://globaltradefinder.onrender.com/api/ping
-          https://dondeestudiar-ia.onrender.com/api/ping
-          https://gobierno-ia.onrender.com/api/ping
           https://estrategia-ia.skynetgenesis.com/api/ping
           https://inventario-ia-jag8.onrender.com/api/ping
           https://cumple-ia.onrender.com/api/ping
