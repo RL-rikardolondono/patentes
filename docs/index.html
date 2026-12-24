@@ -496,22 +496,8 @@ function vProyectos(){
 const TIPOS_PROD=[["patente","Patente o modelo de utilidad (SIC)"],["diseno","Diseño industrial (SIC)"],["software","Software (registro DNDA)"],["articulo","Artículo (revista con ISSN)"],["libro","Libro (exige ISBN)"],["capitulo","Capítulo de libro (exige ISBN)"],["licencia","Licencia o contrato de transferencia"],["prototipo","Prototipo"],["otro","Otro"]];
 const EST_GL=[["","Sin registrar"],["cvlac","Registrado en CvLAC"],["vinculado","Vinculado al grupo en GrupLAC"]];
 const AVALES=[["avalado","Avalado"],["falta","Falta aval"]];
-const GRUPOS_INI=[
- {id:"vih",nombre:"Grupo de Investigación en VIH y Enfermedades Infecciosas",corto:"VIH e Infecciosas",codigo:"COL0194131",desde:"2010",aval:"avalado",lineas:[],notas:"Antes “GENESIS - Grupo de Investigación en VIH”."},
- {id:"nexus",nombre:"NEXUS – Grupo de Investigación en Ingeniería de Software y Sistemas Inteligentes",corto:"NEXUS",codigo:"00000000019938",desde:"2014",aval:"avalado",notas:"Antes “Inteligencias Múltiples”.",
-  lineas:["Ingeniería de software y plataformas SaaS","Salud digital y sistemas de información clínica","Tecnología educativa","Ciberseguridad y auditoría de sistemas","Desarrollo de software asistido por IA","Desarrollo de Inteligencias Múltiples"]},
- {id:"autismo",nombre:"Autismo y Neurodesarrollo",corto:"Autismo y Neurodesarrollo",codigo:"",desde:"2010",aval:"falta",lineas:[],notas:""},
- {id:"autiscan",nombre:"Autiscan Analytics – Grupo de Investigación en Autismo e Inteligencia Artificial",corto:"Autiscan Analytics",codigo:"00000000025253",desde:"2020",aval:"falta",notas:"",
-  lineas:["Tamizaje y detección temprana del autismo con IA","Neurodesarrollo, inclusión educativa e intervención en autismo"]},
- {id:"prometeo",nombre:"PROMETEO – Grupo de Investigación en Hidrógeno Verde y Energías del Futuro",corto:"PROMETEO",codigo:"00000000025513",desde:"2026",aval:"falta",notas:"Aquí va la propuesta de hidrógeno al Ministerio de Minas y Energía.",
-  lineas:["Producción y almacenamiento de hidrógeno verde","Energías renovables y almacenamiento energético"]},
- {id:"genesis",nombre:"GENESIS – Grupo de Investigación en Tecnologías de Frontera para el Desarrollo Humano",corto:"GENESIS",codigo:"00000000025514",desde:"2026",aval:"falta",notas:"",
-  lineas:["IA aplicada a salud y educación","Neurotecnología, bioingeniería y biónica","Robótica asistencial y educativa","Computación cuántica y algoritmos avanzados","Tecnologías emergentes y transformación digital"]}];
-const PEND_INI=["Avalar en InstituLAC los grupos Autismo y Neurodesarrollo, Autiscan Analytics, PROMETEO y GENESIS. Se espera la respuesta de Minciencias sobre el usuario de InstituLAC (pedida el 9 de octubre de 2026).",
- "Autiscan Analytics: registrar en CvLAC el producto de IA en internet (falta el enlace y el registro DNDA de software).",
- "Autiscan Analytics: registrar en CvLAC el libro “Autiscan Analytics®” (2025) (falta ISBN; tiene derechos de autor pero no ISBN).",
- "Evaluar sacar ISBN con POLIANDES como editorial.",
- "Publicar artículos de los grupos en la Revista Colombiana de Medicina, que tiene ISSN."];
+const GRUPOS_INI=[];
+const PEND_INI=[];
 
 const cfgG=()=>S.config.find(c=>c.id==="grupos");
 const grupos=()=>(cfgG()||{}).lista||[];
@@ -557,19 +543,8 @@ function avisosGrupos(){const H=hoyISO();const cr=cronograma();const lim=sumar(H
   sinProd:grupos().filter(g=>{const u=ultimoProd(g.id);if(u)return u<lim;return!!(M.valida(g.metaDesde)&&g.metaDesde<lim)}),proxima:cr.find(x=>!x.cumplida&&x.vence>=H)}}
 
 /* Carga inicial (una sola vez) */
-async function sembrarGrupos(){if(ui.sembrado||ui.errCarga||!cargado||cfgG())return;ui.sembrado=true;
- const lista=GRUPOS_INI.map(g=>({...g,lineas:g.lineas.map((n,i)=>({id:g.id+"-"+(i+1),nombre:n})),metaMeses:2,metaDesde:hoyISO().slice(0,8)+"01"}));
- const pendientes=PEND_INI.map((t,i)=>({id:"p"+(i+1),texto:t,hecho:false,creado:hoyISO()}));
- const x={lista,pendientes,creado:new Date().toISOString()};local("config","grupos",x);if(!await guardar("config","grupos",x)){ui.sembrado=false;return}
- const plato=S.proyectos.find(p=>p.codigo==="PIA-2026-001")||S.proyectos.find(p=>/plato/i.test(p.titulo||""));
- const nuevos=[{sid:"seed-autiscan-sw",titulo:"Autiscan Analytics: herramienta de IA en internet",modalidad:"Derecho de autor (software)",sector:"Software y tecnología",grupoId:"autiscan",lineaId:"autiscan-1",tipoProducto:"software",notas:"Producto de IA en internet del grupo Autiscan Analytics. Falta el enlace y el registro DNDA de software para registrarlo en CvLAC."},
-  {sid:"seed-autiscan-libro",titulo:"Libro “Autiscan Analytics®” (2025)",modalidad:"Derecho de autor (obra escrita)",sector:"Salud y dispositivos médicos",grupoId:"autiscan",lineaId:"autiscan-2",tipoProducto:"libro",anioProd:"2025",notas:"Libro del grupo Autiscan Analytics. Tiene derechos de autor pero no ISBN. Evaluar sacar el ISBN con POLIANDES como editorial."}].filter(n=>!proy(n.sid)&&!S.proyectos.some(p=>p.titulo===n.titulo));
- const y=new Date().getFullYear();let base=Math.max(0,...S.proyectos.filter(p=>(p.codigo||"").startsWith("PIA-"+y)).map(p=>+p.codigo.split("-")[2]||0));
- const docs=nuevos.map(({sid,...n})=>({sid,p:{codigo:`PIA-${y}-${String(++base).padStart(3,"0")}`,etapa:"idea",problema:"",solucion:"",inventores:"Ricardo Londoño González",solicitante:"SkyNet Genesis",borrador:{},creado:new Date().toISOString(),...n}}));
- for(const d of docs)local("proyectos",d.sid,d.p);
- if(plato&&!plato.grupoId)await parchear("proyectos",plato.id,{grupoId:"autismo",lineaId:""});
- for(const d of docs)await guardar("proyectos",d.sid,d.p);
- render()}
+/* La siembra inicial de grupos de SkyNet ya se hizo y sus datos están en la base. No se publican aquí. */
+async function sembrarGrupos(){ui.sembrado=true}
 
 /* Vista: Grupos de investigación */
 function vGrupos(){const G=grupos();const cfg=cfgG()||{};const av=avisosGrupos();const H=hoyISO();
