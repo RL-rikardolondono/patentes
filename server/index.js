@@ -62,7 +62,8 @@ const q = (sql, p) => pool.query(sql, p);
 const sha = s => crypto.createHash("sha256").update(String(s)).digest("hex");
 const nuevoToken = () => crypto.randomBytes(32).toString("base64url");
 const log = (...a) => console.log(new Date().toISOString(), ...a);
-const hoyCO = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+let RELOJ_PRUEBA = 0; // solo con MODO_PRUEBA=1 (pruebas locales): días simulados
+const hoyCO = () => new Date(Date.now() + RELOJ_PRUEBA - 5 * 3600e3).toISOString().slice(0, 10);
 const pad = n => String(n).padStart(2, "0");
 function finMes(iso) { const [y, m] = iso.split("-").map(Number); const d = new Date(Date.UTC(y, m, 0)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
 function sumarMesFin(iso, n) { const [y, m] = iso.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + n + 1, 0)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
@@ -94,22 +95,25 @@ function phTrasPago(info, hoy, n) {
   return hoy > ph ? sumarMesFin(hoy, n - 1) : sumarMesFin(ph, n);
 }
 /* Regla de cobro (todas las apps de SkyNet Genesis): no hay mora.
-   - Prueba gratis: 15 días, sin renovación; el día 16 se cierra si no ha pagado.
-   - Con mensualidad: "Pagado hasta" es fin de mes; el día 5 del mes siguiente se cierra si no ha pagado. Sin cuenta regresiva. */
+   - Prueba gratis: 15 días, sin renovación; después, 5 días de aviso rojo y se cierra al terminar el 5.º día.
+   - Con mensualidad: "Pagado hasta" es fin de mes; del día 1 al 5 aviso rojo con cuenta regresiva y se cierra al terminar el día 5 (24:00). */
 function estadoPago(org, hoy) {
   if (org.interna || org.plataforma) return { estado: "activa", meses: 0 };
   const pr = org.prueba;
   if (pr && !pr.terminada) {
     if (hoy <= pr.hasta) return { estado: "prueba", dias: diasEntre(hoy, pr.hasta) + 1, hasta: pr.hasta, meses: 1 };
+    // regla general (18 nov 2026): al terminar la prueba hay 5 días de aviso rojo y se cierra al terminar el día 5
+    const cierreP = sumarDias(pr.hasta, DIA_CIERRE);
+    if (hoy <= cierreP) return { estado: "pendiente", motivo: "prueba", cierre: cierreP, dias: diasEntre(hoy, cierreP) + 1, hasta: pr.hasta, meses: 1 };
     return { estado: "bloqueada", motivo: "prueba", hasta: pr.hasta, meses: 1 };
   }
   const ph = org.pagadoHasta || hoy;
   if (hoy <= ph) return { estado: "activa", meses: 0, pagadoHasta: ph };
   let meses = 0; while (sumarMesFin(ph, meses) < hoy && meses < 60) meses++;
   meses = Math.max(1, meses);
-  const cierre = sumarDias(ph, DIA_CIERRE);
-  if (hoy >= cierre) return { estado: "bloqueada", motivo: "pago", meses, pagadoHasta: ph };
-  return { estado: "pendiente", cierre, meses, pagadoHasta: ph };
+  const cierre = sumarDias(ph, DIA_CIERRE); // último día con acceso: se cierra al terminar el día 5 (24:00)
+  if (hoy > cierre) return { estado: "bloqueada", motivo: "pago", meses, pagadoHasta: ph };
+  return { estado: "pendiente", cierre, dias: diasEntre(hoy, cierre) + 1, meses, pagadoHasta: ph };
 }
 
 /* ---------- esquema y migración desde la versión de un solo usuario ---------- */
@@ -299,7 +303,7 @@ async function empresaActiva(req, res, next) {
   if (e.info.suspendida) return err(res, 423, req.u.rol === "admin" ? `Su empresa está suspendida: ${e.info.suspendida.motivo || "comuníquese con SkyNet Genesis"}.` : "El acceso está suspendido. Comuníquese con la administración de su empresa.", { bloqueo: "suspendida" });
   const p = estadoPago(e.info, hoyCO());
   if (p.estado === "bloqueada") return err(res, 402, req.u.rol !== "admin" ? "El acceso está cerrado temporalmente. Comuníquese con la administración de su empresa."
-    : p.motivo === "prueba" ? "Terminaron sus 15 días de prueba gratis. Pague la mensualidad para seguir trabajando: sus datos están guardados." : "El acceso se cerró porque la mensualidad no se pagó antes del día 5. Pague para seguir trabajando: sus datos están guardados.", { bloqueo: "pago", motivo: p.motivo });
+    : p.motivo === "prueba" ? "Terminaron sus 15 días de prueba gratis y los 5 días para pagar. Pague la mensualidad para seguir trabajando: sus datos están guardados." : "El acceso se cerró porque la mensualidad no se pagó a tiempo (se cierra al terminar el día 5). Pague para seguir trabajando: sus datos están guardados.", { bloqueo: "pago", motivo: p.motivo });
   next();
 }
 const tieneModulo = info => Object.values(info.modulos || {}).some(Boolean);
@@ -311,6 +315,8 @@ function vistaOrg(e, u) {
     quedaHasta: u.rol === "admin" && !i.interna ? phTrasPago(i, hoyCO(), 1) : undefined };
 }
 
+if (ENV.MODO_PRUEBA === "1") app.post("/api/prueba/reloj", (req, res) => { RELOJ_PRUEBA = (+req.body.dias || 0) * 864e5; res.json({ hoy: hoyCO() }); });
+app.get("/health", (req, res) => { res.setHeader("Access-Control-Allow-Origin", "*"); res.json({ ok: true, app: "Patent-IA" }); }); // pantalla de espera abrir.html
 app.get("/api/ping", (req, res) => res.json({ ok: true, app: "Patent-IA", hora: new Date().toISOString() }));
 app.get("/api/precios", (req, res) => res.json({ mensual: VALOR_MENSUAL, modulos: MODULOS, ia: IA_PAQUETES, diasPrueba: DIAS_PRUEBA }));
 
@@ -1043,6 +1049,28 @@ app.post("/api/super/revisar-pago", sesion, soloSuper, envolver(async (req, res)
   if (r.ok) { await cambiarInfo(orgId, info => { const x = (info.pagos || []).find(y => y.pagoId === pagoId && y.paraRevisar); if (x) { x.revisado = { motivo: motivo.slice(0, 300), fecha: new Date().toISOString() }; } }); avisarSA(`Superadministrador entregó el pago para revisar ${pagoId} de ${e.info.nombre}: ${motivo}`); }
   res.json(r);
 }));
+// Borrar una empresa de prueba (directiva Prueba Ácida): nombre exacto; nunca internas, la plataforma ni empresas con pagos aplicados
+app.post("/api/super/empresa/:id/borrar", sesion, soloSuper, envolver(async (req, res) => {
+  const id = req.params.id; if (["plataforma", "skynet"].includes(id)) return err(res, 400, "Esa empresa no se puede borrar.");
+  const o = await q("select info from orgs where id=$1", [id]); if (!o.rows.length) return err(res, 404, "Empresa no encontrada.");
+  const info = o.rows[0].info;
+  if (String(req.body.nombre || "").trim() !== String(info.nombre || "").trim()) return err(res, 400, "El nombre no coincide.");
+  if (info.interna) return err(res, 400, "Es una empresa interna de SkyNet Genesis: no se borra.");
+  if ((info.pagos || []).some(p => !p.paraRevisar)) return err(res, 400, "Esa empresa tiene pagos aplicados: no se borra.");
+  const cli = await pool.connect();
+  try {
+    await cli.query("begin");
+    await cli.query("delete from sesiones where usuario_id in (select id from usuarios where org_id=$1)", [id]);
+    await cli.query("delete from accesos where usuario_id in (select id from usuarios where org_id=$1)", [id]);
+    await cli.query("delete from usuarios where org_id=$1", [id]);
+    await cli.query("delete from docs where org_id=$1", [id]);
+    await cli.query("delete from archivos_bin where org_id=$1", [id]);
+    await cli.query("delete from orgs where id=$1", [id]);
+    await cli.query("commit");
+  } catch (e) { await cli.query("rollback").catch(() => {}); throw e; } finally { cli.release(); }
+  cache.delete(id); avisarSA(`Superadministrador BORRÓ la empresa de prueba ${info.nombre} (${id}).`); log("empresa de prueba borrada", id, info.nombre);
+  res.json({ ok: true });
+}));
 app.post("/api/super/entrar/:id", sesion, soloSuper, envolver(async (req, res) => {
   const id = req.params.id; if (id === "plataforma") return err(res, 400, "No aplica.");
   const e = await cargar(id); if (!e) return err(res, 404, "Empresa no encontrada.");
@@ -1104,17 +1132,19 @@ app.get("/api/super/respaldo", sesion, soloSuper, envolver(async (req, res) => {
 /* Correo diario a las empresas en prueba: cuántos días faltan para que se cierre (y uno final el día del cierre) */
 async function correosPrueba() {
   const hoy = hoyCO(); let n = 0;
-  const { rows } = await q("select id from orgs where info ? 'prueba' and coalesce((info->'prueba'->>'terminada')::boolean,false)=false and not coalesce((info->>'interna')::boolean,false) and not (info->'prueba' ? 'correoCierre') and info->'prueba'->>'hasta' >= $1", [sumarDias(hoy, -3)]);
+  const { rows } = await q("select id from orgs where info ? 'prueba' and coalesce((info->'prueba'->>'terminada')::boolean,false)=false and not coalesce((info->>'interna')::boolean,false) and not (info->'prueba' ? 'correoCierre') and info->'prueba'->>'hasta' >= $1", [sumarDias(hoy, -(DIA_CIERRE + 3))]);
   for (const { id } of rows) {
     try {
       const e = await cargar(id); if (!e || e.info.suspendida) continue;
       const pr = e.info.prueba; if (!pr || pr.terminada || pr.correoCierre) continue;
       const p = estadoPago(e.info, hoy); const cierre = p.estado === "bloqueada";
       if (!cierre && pr.ultimoCorreo === hoy) continue;
-      if (cierre && diasEntre(pr.hasta, hoy) > 3) continue; // solo se avisa del cierre en los primeros días
+      if (cierre && diasEntre(pr.hasta, hoy) > DIA_CIERRE + 3) continue; // solo se avisa del cierre en los primeros días
       const ad = await q("select email,nombre from usuarios where org_id=$1 and rol='admin' and activo", [id]);
-      const titulo = cierre ? "Su prueba gratis de Patent-IA terminó" : p.dias === 1 ? "Hoy es el último día de su prueba gratis" : `Le quedan ${p.dias} días de prueba gratis`;
+      const aviso = p.estado === "pendiente"; // días 1 a 5 después de la prueba
+      const titulo = cierre ? "Su prueba gratis de Patent-IA terminó" : aviso ? (p.dias === 1 ? "Hoy es el último día para pagar Patent-IA" : `Terminó su prueba gratis: le quedan ${p.dias} días para pagar`) : p.dias === 1 ? "Hoy es el último día de su prueba gratis" : `Le quedan ${p.dias} días de prueba gratis`;
       const cuerpo = cierre ? `<p style="margin:0 0 10px">Los 15 días de prueba de <b>${escH(e.info.nombre)}</b> terminaron y el acceso quedó cerrado. Sus proyectos y datos siguen guardados.</p><p style="margin:0">Pague la mensualidad (${"$" + VALOR_MENSUAL.toLocaleString("es-CO")} al mes por empresa, usuarios ilimitados) y vuelve a entrar de inmediato. La prueba gratis no se renueva.</p>`
+        : aviso ? `<p style="margin:0 0 10px">La prueba gratis de <b>${escH(e.info.nombre)}</b> terminó el ${escH(fechaLarga(pr.hasta))}. Su equipo puede seguir entrando hasta el <b>${escH(fechaLarga(p.cierre))}</b> al final del día; si no se ha pagado, ese día se cierra el acceso. Sus datos siguen guardados.</p><p style="margin:0">Pague la mensualidad (${"$" + VALOR_MENSUAL.toLocaleString("es-CO")} al mes por empresa, usuarios ilimitados) con tarjeta, PSE o Nequi desde Patent-IA.</p>`
         : `<p style="margin:0 0 10px">A <b>${escH(e.info.nombre)}</b> le ${p.dias === 1 ? "queda <b>1 día</b>" : `quedan <b>${p.dias} días</b>`} de prueba gratis de Patent-IA. La prueba cierra el ${escH(fechaLarga(pr.hasta))} al final del día y no se renueva.</p><p style="margin:0">Para no perder el acceso, entre y pague la mensualidad (${"$" + VALOR_MENSUAL.toLocaleString("es-CO")} al mes por empresa, usuarios ilimitados): su mensualidad empieza cuando termine la prueba (no pierde días de prueba) y, si ese día cae después del 5, el resto de ese mes le sale gratis.</p>`;
       let enviados = 0;
       for (const a of ad.rows) { if (await cuposUsados() >= LIMITE_CORREOS_DIA - 20) break; // se guardan 20 correos al día para registros y claves
@@ -1176,14 +1206,14 @@ async function correosCobro() {
       const e = await cargar(id); if (!e || e.info.suspendida) continue; const i = e.info;
       if (i.prueba && !i.prueba.terminada) continue; // las empresas en prueba reciben su correo diario aparte
       const ph = i.pagadoHasta; if (!ph) continue; const d = diasEntre(ph, hoy); // negativo: faltan días
-      const tipo = d === -3 ? "antes" : d === 1 ? "vencida" : d === DIA_CIERRE - 1 ? "cierre" : null; if (!tipo) continue;
+      const tipo = d === -3 ? "antes" : d === 1 ? "vencida" : d === DIA_CIERRE ? "cierre" : null; if (!tipo) continue;
       const clave = `${id}|cobro|${ph}|${tipo}`; const ya = await q("select 1 from correos_hechos where clave=$1", [clave]); if (ya.rows.length) continue;
       const ad = await q("select email,nombre from usuarios where org_id=$1 and rol='admin' and activo and bloqueo_motivo is null", [id]);
       const cierre = fechaLarga(sumarDias(ph, DIA_CIERRE)); const valor = pesos(i.valor || VALOR_MENSUAL);
-      const titulo = tipo === "antes" ? "Su mensualidad de Patent-IA vence pronto" : tipo === "vencida" ? "Su mensualidad de Patent-IA está pendiente" : "Mañana se cierra el acceso a Patent-IA";
+      const titulo = tipo === "antes" ? "Su mensualidad de Patent-IA vence pronto" : tipo === "vencida" ? "Su mensualidad de Patent-IA está pendiente" : "Hoy es el último día para pagar Patent-IA";
       const cuerpo = tipo === "antes" ? `<p style="margin:0">La mensualidad de <b>${escH(i.nombre)}</b> está pagada hasta el <b>${escH(fechaLarga(ph))}</b>. Puede pagar desde ya el mes siguiente (${valor}) con tarjeta, PSE o Nequi.</p>`
-        : tipo === "vencida" ? `<p style="margin:0">La mensualidad de <b>${escH(i.nombre)}</b> estaba pagada hasta el ${escH(fechaLarga(ph))}. Pague ${valor} antes del <b>${escH(cierre)}</b> para que su equipo no pierda el acceso. Sus datos siguen guardados.</p>`
-        : `<p style="margin:0">Si la mensualidad de <b>${escH(i.nombre)}</b> no se paga hoy, el acceso se cierra el <b>${escH(cierre)}</b>. Pague ${valor} en Patent-IA y el acceso sigue sin interrupción. Sus datos no se borran.</p>`;
+        : tipo === "vencida" ? `<p style="margin:0">La mensualidad de <b>${escH(i.nombre)}</b> estaba pagada hasta el ${escH(fechaLarga(ph))}. Pague ${valor} a más tardar el <b>${escH(cierre)}</b> (el acceso se cierra al terminar ese día) para que su equipo no lo pierda. Sus datos siguen guardados.</p>`
+        : `<p style="margin:0">Si la mensualidad de <b>${escH(i.nombre)}</b> no se paga hoy, el acceso se cierra esta noche, al terminar el <b>${escH(cierre)}</b>. Pague ${valor} en Patent-IA y el acceso sigue sin interrupción. Sus datos no se borran.</p>`;
       let enviados = 0; for (const a of ad.rows) if (await enviarCorreo(a.email, a.nombre, titulo, plantillaCorreo(titulo, cuerpo, { url: APP_URL, texto: "Entrar y pagar" }))) enviados++;
       if (enviados || (!BREVO_KEY && MODO_PRUEBA)) { await q("insert into correos_hechos(clave) values($1) on conflict do nothing", [clave]); n += enviados; }
     } catch (er) { log("correo cobro", id, er.message); }
