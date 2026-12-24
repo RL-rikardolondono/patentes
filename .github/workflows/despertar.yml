@@ -25,11 +25,6 @@ jobs:
           https://diligencia-api.onrender.com/api/ping
           https://factura-ia-jf8b.onrender.com/api/ping
           https://contable-ia.onrender.com/api/ping
-          https://iglesia-ia.onrender.com/api/ping
-          https://radar-ia-uw6p.onrender.com/api/ping
-          https://familiasalud-api.onrender.com/api/ping
-          https://globaltradefinder.onrender.com/api/ping
-          https://inventario-ia-jag8.onrender.com/api/ping
           https://cumple-ia.onrender.com/api/ping
           "
           for u in $URLS; do ( f=$(mktemp)
