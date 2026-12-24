@@ -54,9 +54,10 @@ const IA_DIAS = 30; // plan mensual de IA: los créditos valen 30 días desde el
 
 const pool = new Pool({
   connectionString: ENV.DATABASE_URL,
-  ssl: ENV.DATABASE_URL && !/localhost|127\.0\.0\.1|host=\/tmp/.test(ENV.DATABASE_URL) ? { rejectUnauthorized: false } : false,
-  max: 3, idleTimeoutMillis: 10000
+  ssl: ENV.DATABASE_URL && !/localhost|127\.0\.0\.1|host=\/tmp/.test(ENV.DATABASE_URL) ? { rejectUnauthorized: true } : false, // Neon tiene certificado válido: se verifica (ECC)
+  max: 3, idleTimeoutMillis: 10000, connectionTimeoutMillis: 10000, statement_timeout: 60000, query_timeout: 65000
 });
+pool.on("error", e => console.error("pg pool:", e.message)); // Neon cierra conexiones inactivas: sin esto el proceso se caía (ECC)
 const q = (sql, p) => pool.query(sql, p);
 const sha = s => crypto.createHash("sha256").update(String(s)).digest("hex");
 const nuevoToken = () => crypto.randomBytes(32).toString("base64url");
@@ -136,7 +137,11 @@ async function preparar() {
   alter table usuarios add column if not exists bloqueo_motivo text;
   alter table usuarios add column if not exists titulares jsonb;
   create table if not exists archivos_bin(org_id text not null, id text not null, nombre text not null, tipo text not null, bytes int not null, datos bytea not null, creado timestamptz default now(), primary key(org_id,id));
-  create table if not exists correos_hechos(clave text primary key, creado timestamptz default now());`);
+  create table if not exists correos_hechos(clave text primary key, creado timestamptz default now());
+  create index if not exists usuarios_org on usuarios(org_id);
+  create index if not exists sesiones_expira on sesiones(expira);
+  create index if not exists enlaces_expira on enlaces(expira);
+  create index if not exists avisos_no_leidos on avisos_sa(id) where not leido;`);
   // superadministrador propio de Patent-IA: se cambia el correo y se conserva la clave
   if (DUENOS.includes(SA_CORREO)) { const r = await q("update usuarios set email=$1 where email='superadmin@skynetgenesis.com' and org_id='plataforma' and not exists(select 1 from usuarios where email=$1) returning id", [SA_CORREO]); if (r.rowCount) log('Superadministrador cambiado a', SA_CORREO); }
   await q("delete from usuarios where email='superadmin@skynetgenesis.com' and org_id='plataforma' and exists(select 1 from usuarios where email=$1)", [SA_CORREO]);
@@ -203,7 +208,7 @@ async function enviarCorreo(para, nombre, asunto, html) {
   if (!BREVO_KEY) { log("[correo simulado]", para, asunto); return false; }
   if (!await usarCupo()) { log("Cupo diario de correos agotado:", para); return false; }
   try {
-    const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": BREVO_KEY, "Content-Type": "application/json", accept: "application/json" },
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", signal: AbortSignal.timeout(15000), headers: { "api-key": BREVO_KEY, "Content-Type": "application/json", accept: "application/json" },
       body: JSON.stringify({ sender: { name: "Patent-IA · SkyNet Genesis", email: REMITENTE }, to: [{ email: para, name: nombre || para }], subject: asunto, htmlContent: html }) });
     if (!r.ok) { log("Brevo respondió", r.status, await r.text()); return false; }
     return true;
@@ -220,10 +225,12 @@ async function enviarEnlace(email, tipo, propio) {
   const cuerpo = tipo === "invitacion" ? (propio ? `<p style="margin:0 0 10px">La cuenta de <b>${escH(u.info.nombre)}</b> en Patent-IA quedó creada, con 15 días de prueba gratis. Cree su clave con el botón (el enlace vence en 3 días) y empiece por «Nuevo proyecto»: Patent-IA lo guía paso a paso, busca lo que ya existe en la base mundial de patentes y le arma la solicitud para la SIC.</p>` : "") + (propio ? "" : `<p style="margin:0 0 10px">Lo invitaron a trabajar en <b>${escH(u.info.nombre)}</b> con Patent-IA, la fábrica de patentes de SkyNet Genesis. Cree su clave con el botón (el enlace vence en 3 días).</p><p style="margin:0;font-size:14px;color:#5D6B78">Su usuario es: ${escH(email)}</p>`)
     : `<p style="margin:0 0 10px">Recibimos una solicitud para cambiar su clave de Patent-IA. El enlace vence en una hora.</p><p style="margin:0;font-size:14px;color:#5D6B78">Si usted no lo pidió, ignore este correo: su clave sigue igual.</p>`;
   const nota = destino !== email ? `<p style="margin:0 0 12px;padding:10px 12px;background:#E8F1FA;border-radius:8px">Este enlace es para la cuenta <b>${escH(email)}</b> (${escH(u.org_id === "plataforma" ? "Superadministrador de Patent-IA" : u.info.nombre)}).</p>` : "";
-  await enviarCorreo(destino, u.nombre, titulo + (destino !== email ? ` · ${email}` : ""), plantillaCorreo(titulo, nota + cuerpo, { url, texto: tipo === "invitacion" ? "Crear mi clave" : "Crear clave nueva" }));
-  return MODO_PRUEBA ? url : true;
+  const salio = await enviarCorreo(destino, u.nombre, titulo + (destino !== email ? ` · ${email}` : ""), plantillaCorreo(titulo, nota + cuerpo, { url, texto: tipo === "invitacion" ? "Crear mi clave" : "Crear clave nueva" }));
+  if (MODO_PRUEBA) return url;
+  if (!salio) { log("enlace sin enviar", tipo, email); avisarSA(`No salió el correo de ${tipo === "invitacion" ? "bienvenida/invitación" : "cambio de clave"} para ${email}: reenvíelo desde Cuentas y accesos.`); return false; } // ECC: antes se daba por enviado
+  return true;
 }
-async function avisarSA(texto) { await q("insert into avisos_sa(texto) values($1)", [String(texto).slice(0, 400)]).catch(() => {}); }
+async function avisarSA(texto) { await q("insert into avisos_sa(texto) values($1)", [String(texto).slice(0, 400)]).catch(e => log("avisarSA falló", e.message, String(texto).slice(0, 200))); }
 
 /* ---------- aplicación ---------- */
 const app = express();
@@ -240,10 +247,12 @@ app.use((req, res, next) => {
 });
 app.post("/api/bold/aplicar", express.raw({ type: "*/*", limit: "50kb" }), (req, res) => aplicarBold(req, res));
 app.use("/api/super/manuales", express.json({ limit: "14mb" })); // los manuales en PDF con capturas pesan más
-app.use(express.json({ limit: "6mb" }));
+app.use("/api/importar", express.json({ limit: "6mb" })); // ECC: solo el respaldo necesita cuerpos grandes
+app.use(express.json({ limit: "400kb" }));
 
-// IP del visitante: en Render el último X-Forwarded-For cambia en cada petición; Cloudflare manda la real en CF-Connecting-IP
-const ipDe = req => { const cf = String(req.headers["cf-connecting-ip"] || "").trim(); if (cf) return cf; const x = String(req.headers["x-forwarded-for"] || "").split(",").map(v => v.trim()).filter(Boolean); return x.length >= 2 ? x[x.length - 2] : x.length ? x[0] : (req.socket && req.socket.remoteAddress) || ""; };
+// IP del visitante (ECC): desde dic 2026 el servidor está en Azure detrás de Caddy, que pone la IP real como ÚLTIMO valor de X-Forwarded-For.
+// No se confía en CF-Connecting-IP ni en valores que mande el visitante (se podían falsificar para saltar los límites).
+const ipDe = req => String(req.ip || (req.socket && req.socket.remoteAddress) || "");
 const intentos = new Map();
 const bloqueos = new Map(); // ingreso: { n, ultimo, hasta }
 setInterval(() => { const lim = Date.now() - 3600e3; for (const [k, v] of bloqueos) if (v.ultimo < lim && (!v.hasta || v.hasta < Date.now())) bloqueos.delete(k); }, 600e3).unref();
@@ -369,11 +378,13 @@ app.post("/api/registro", envolver(async (req, res) => {
   const orgId = "org-" + crypto.randomBytes(6).toString("hex"), uId = "u-" + crypto.randomBytes(5).toString("hex");
   const hoy = hoyCO(), hasta = sumarDias(hoy, DIAS_PRUEBA - 1);
   const info = { nombre: empresa, pais: "CO", prueba: { desde: hoy, hasta }, pagadoHasta: hasta, valor: VALOR_MENSUAL, modulos: {}, compras: [], pagos: [], ia: { creditos: 0, usados: 0 }, creado: Date.now() };
-  await q("insert into orgs(id,info) values($1,$2)", [orgId, info]);
-  await q("insert into usuarios(id,org_id,email,nombre,rol) values($1,$2,$3,$4,'admin')", [uId, orgId, email, nombre]);
+  const cli = await pool.connect(); // ECC: empresa y administrador juntos (antes un doble envío dejaba la empresa sin usuario)
+  try { await cli.query("begin"); await cli.query("insert into orgs(id,info) values($1,$2)", [orgId, info]); await cli.query("insert into usuarios(id,org_id,email,nombre,rol) values($1,$2,$3,$4,'admin')", [uId, orgId, email, nombre]); await cli.query("commit"); }
+  catch (e) { await cli.query("rollback").catch(() => {}); if (e.code === "23505") return err(res, 400, 'Ese correo ya tiene cuenta en Patent-IA. Use "¿Olvidó su clave?" si no la recuerda.'); throw e; }
+  finally { cli.release(); }
   const enlace = await enviarEnlace(email, "invitacion", true);
   avisarSA(`Nueva empresa en Patent-IA: ${empresa} · ${nombre} · ${email}`);
-  res.json({ ok: true, ...(MODO_PRUEBA && typeof enlace === "string" ? { enlace } : {}) });
+  res.json({ ok: true, correoEnviado: enlace !== false, ...(MODO_PRUEBA && typeof enlace === "string" ? { enlace } : {}) });
 }));
 
 app.get("/api/yo", sesion, envolver(async (req, res) => {
@@ -403,6 +414,20 @@ function validarDoc(col, data) { // formas que el servidor exige antes de guarda
   }
   if (col === "dibujos" && data.img !== undefined) { if (!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]{100,200000}$/.test(String(data.img))) throw Object.assign(new Error("La figura debe ser una imagen JPG o PNG de menos de 150 KB."), { status: 400 }); if (data.numeros !== undefined) data.numeros = (Array.isArray(data.numeros) ? data.numeros : []).map(x => String(x).slice(0, 4)).slice(0, 60); }
   if (col === "proyectos" && data.titular !== undefined) data.titular = String(data.titular || "").slice(0, 120);
+  // ECC: los identificadores (también los anidados: grupos, líneas, pendientes) y las figuras se pintan en atributos de la pantalla
+  revisarIds(data, 0);
+  if (col === "proyectos" && Array.isArray(data.dibujos)) for (const d of data.dibujos) if (d && d.img !== undefined && d.img !== "" && !IMG_OK.test(String(d.img))) throw Object.assign(new Error("La figura debe ser una imagen JPG o PNG."), { status: 400 });
+  if (col === "archivos" && data.url !== undefined && data.url !== "" && !/^https:\/\/[^\s"'<>]+$/i.test(String(data.url))) throw Object.assign(new Error("El enlace debe empezar por https://"), { status: 400 });
+}
+const IMG_OK = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+const ID_ANIDADO = /^[A-Za-z0-9_\-.~:@+]{0,200}$/;
+function revisarIds(o, n) {
+  if (n > 6 || !o || typeof o !== "object") return;
+  if (Array.isArray(o)) { for (const x of o) revisarIds(x, n + 1); return; }
+  for (const [k, v] of Object.entries(o)) {
+    if ((k === "id" || /Id$/.test(k)) && typeof v === "string" && !ID_ANIDADO.test(v)) throw Object.assign(new Error("Identificador no válido."), { status: 400 });
+    if (v && typeof v === "object") revisarIds(v, n + 1);
+  }
 }
 function puedeEscribir(req, res) {
   const { col, id } = req.params;
@@ -463,15 +488,17 @@ app.delete("/api/doc/:col/:id", sesion, envolver(empresaActiva), envolver(async 
 }));
 // Restaurar un respaldo de la empresa (reemplaza todos sus datos). Solo el administrador.
 app.post("/api/importar", sesion, sinControl, envolver(empresaActiva), soloAdmin, envolver(async (req, res) => {
-  const b = req.body || {}; const filas = [];
+  const b = req.body || {}; const filas = [], omitidos = [];
+  // ECC: los archivos subidos dentro de la app se conservan si su contenido sigue guardado; lo que no se pueda restaurar se informa
+  const binarios = new Set((await q("select id from archivos_bin where org_id=$1", [req.u.org_id])).rows.map(r => r.id));
   for (const c of COLECCIONES) for (const d of Array.isArray(b[c]) ? b[c] : []) {
-    if (!d || typeof d !== "object" || !ID_OK.test(String(d.id || ""))) continue;
+    if (!d || typeof d !== "object" || !ID_OK.test(String(d.id || ""))) { omitidos.push({ col: c, id: String(d && d.id || "").slice(0, 40), motivo: "identificador no válido" }); continue; }
     const { id, ...data } = d;
-    if (c === "archivos" && data.assetId && !data.url) continue;
+    if (c === "archivos" && data.assetId && !data.url && !binarios.has(String(data.assetId))) { omitidos.push({ col: c, id, motivo: "el archivo ya no está guardado" }); continue; }
     const mods = req.org.info.modulos || {};
     if (c === "bitacora" && !req.org.cols.bitacora.has(String(id))) data.importadoEl = new Date().toISOString(); // lo restaurado queda marcado
     if ((c === "licencias" && !mods.licencias) || (c === "movimientos" && !mods.costos) || (c === "config" && String(id) === "grupos" && !mods.grupos) || (c === "vigilancia" && !mods.vigilancia) || (c === "valoraciones" && !mods.valoracion)) continue;
-    try { validarDoc(c, data); } catch (er) { continue; }
+    try { validarDoc(c, data); } catch (er) { omitidos.push({ col: c, id, motivo: er.message }); continue; }
     if (Buffer.byteLength(JSON.stringify(data)) > MAXDOC) return err(res, 413, `El registro ${c}/${id} pasa de 250 KB.`);
     filas.push([c, String(id), data]);
   }
@@ -486,7 +513,8 @@ app.post("/api/importar", sesion, sinControl, envolver(empresaActiva), soloAdmin
     } catch (e) { await cli.query("rollback").catch(() => {}); throw e; } finally { cli.release(); }
     cache.delete(orgId);
   });
-  res.json({ ok: true, importados: filas.length });
+  if (omitidos.length) log("importar omitidos", orgId, JSON.stringify(omitidos.slice(0, 20)));
+  res.json({ ok: true, importados: filas.length, omitidos: omitidos.slice(0, 50), nOmitidos: omitidos.length });
 }));
 
 /* ---------- archivos subidos dentro de la app (se guardan en la base con topes por archivo y por empresa) ---------- */
@@ -546,7 +574,7 @@ app.post("/api/usuarios", sesion, sinControl, envolver(empresaActiva), soloAdmin
   if (rol === "cliente" && !tit.length) return err(res, 400, "Elija el titular (empresa cliente) cuyos proyectos verá esta persona.");
   await q("insert into usuarios(id,org_id,email,nombre,rol,titulares) values($1,$2,$3,$4,$5,$6)", [id, req.u.org_id, email, nombre, rol, tit ? JSON.stringify(tit) : null]);
   const enlace = await enviarEnlace(email, "invitacion");
-  res.json({ ok: true, id, ...(MODO_PRUEBA && typeof enlace === "string" ? { enlace } : {}) });
+  res.json({ ok: true, id, correoEnviado: enlace !== false, ...(MODO_PRUEBA && typeof enlace === "string" ? { enlace } : {}) });
 }));
 app.patch("/api/usuarios/:id", sesion, sinControl, envolver(empresaActiva), soloAdmin, envolver(async (req, res) => {
   const { rows } = await q("select * from usuarios where id=$1 and org_id=$2", [req.params.id, req.u.org_id]); if (!rows.length) return err(res, 404, "Usuario no encontrado.");
@@ -564,7 +592,7 @@ app.post("/api/usuarios/:id/reenviar", sesion, sinControl, envolver(empresaActiv
   const { rows } = await q("select email,clave_hash from usuarios where id=$1 and org_id=$2", [req.params.id, req.u.org_id]); if (!rows.length) return err(res, 404, "Usuario no encontrado.");
   if (!limitar("reenviar:" + req.params.id, 3, 60)) return err(res, 429, "Ya se reenvió varias veces. Espere una hora.");
   const enlace = await enviarEnlace(rows[0].email, rows[0].clave_hash ? "recuperar" : "invitacion");
-  res.json({ ok: true, ...(MODO_PRUEBA && typeof enlace === "string" ? { enlace } : {}) });
+  res.json({ ok: true, correoEnviado: enlace !== false, ...(MODO_PRUEBA && typeof enlace === "string" ? { enlace } : {}) });
 }));
 
 /* ---------- pagos con el Bold de SkyNet Genesis ---------- */
@@ -592,29 +620,41 @@ async function aplicarPago(d, forzar) {
   const pq = interpretarPlan(plan); if (!pq) return { ok: false, error: "plan" };
   if (!orgId || orgId === "plataforma") return { ok: false, error: "empresa" };
   const e = await cargar(orgId); if (!e) return { ok: false, error: "empresa" };
-  // Primero se reservan las claves del pago (pago_id y referencia del pedido): un mismo pago nunca se aplica dos veces, aunque lleguen avisos al mismo tiempo
-  if (!await reservarClaves(claves, pagoId || ref)) return { ok: true, repetido: true };
+  // ECC: las claves del pago, el cambio de la empresa y el registro del pago van en UNA sola transacción:
+  // un mismo pago nunca se aplica dos veces y, si algo falla a mitad, no queda «visto» sin aplicar
   const meses = 1, valor = +d.valor || 0; // solo pago mes a mes (sin pagos anuales ni de varios meses)
   const esperado = (pq.mensual ? (e.info.valor || VALOR_MENSUAL) : 0) + pq.modulos.reduce((s, m) => s + MODULOS[m], 0) + (pq.ia ? IA_PAQUETES[pq.ia].valor : 0);
-  let resultado;
-  try {
-    await cambiarInfo(orgId, async info => {
+  let resultado, repetido = false;
+  await enCola("info:" + orgId, async () => {
+    const cli = await pool.connect();
+    try {
+      await cli.query("begin");
+      for (const k of claves) { const r = await cli.query("insert into pagos_claves(clave,pago_id) values($1,$2) on conflict do nothing returning clave", [k, pagoId || ref]); if (!r.rows.length) { repetido = true; await cli.query("rollback"); return; } }
+      const o = await cli.query("select info from orgs where id=$1 for update", [orgId]); if (!o.rows.length) throw Object.assign(new Error("Empresa no encontrada"), { status: 404 });
+      const info = o.rows[0].info;
       const reg = { pagoId: pagoId || ref, plan, valor, meses, fecha: new Date().toISOString(), referencia: ref, medio: "Bold" };
-      if (!forzar && valor + 1 < esperado) { reg.paraRevisar = true; (info.pagos = info.pagos || []).push(reg); resultado = { paraRevisar: true }; return; }
+      if (!forzar && valor + 1 < esperado) { reg.paraRevisar = true; (info.pagos = info.pagos || []).push(reg); resultado = { paraRevisar: true }; }
       const hoyP = hoyCO();
-      if (pq.mensual) {
+      if (!resultado && pq.mensual) {
         info.pagadoHasta = phTrasPago(info, hoyP, 1);
         if (info.prueba && !info.prueba.terminada) { info.prueba.terminada = true; info.prueba.pagada = hoyP; }
         reg.pagadoHasta = info.pagadoHasta;
       }
-      if (pq.ia) { const pk = IA_PAQUETES[pq.ia]; info.ia = info.ia || { creditos: 0, usados: 0 };
+      if (!resultado && pq.ia) { const pk = IA_PAQUETES[pq.ia]; info.ia = info.ia || { creditos: 0, usados: 0 };
         const L = lotesIA(info, hoyP); L.push({ c: pk.creditos, vence: sumarDias(hoyP, IA_DIAS - 1) }); guardarLotes(info, L); info.ia.plan = pq.ia; reg.iaVence = sumarDias(hoyP, IA_DIAS - 1); (info.ia.compras = info.ia.compras || []).push({ paquete: pq.ia, creditos: pk.creditos, pagoId: reg.pagoId, fecha: reg.fecha }); if (!tieneModulo(info)) reg.iaSinModulo = true; reg.creditosIA = pk.creditos; }
-      for (const m of pq.modulos) { info.modulos = info.modulos || {}; if (info.modulos[m]) reg.yaActivo = (reg.yaActivo || []).concat(m); info.modulos[m] = true; (info.compras = info.compras || []).push({ modulo: m, pagoId: reg.pagoId, fecha: reg.fecha, valor: MODULOS[m] }); }
-      (info.pagos = info.pagos || []).push(reg); if (info.pagos.length > 200) info.pagos = info.pagos.slice(-200);
-      resultado = { aplicado: true, pagadoHasta: info.pagadoHasta, modulos: pq.modulos, ...(pq.ia ? { creditosIA: IA_PAQUETES[pq.ia].creditos, iaVence: reg.iaVence } : {}) };
-    });
-  } catch (er) { await q("delete from pagos_claves where clave = any($1)", [claves]).catch(() => {}); throw er; }
-  await q("insert into pagos_bold(pago_id,org_id,plan,valor,resultado) values($1,$2,$3,$4,$5) on conflict do nothing", [pagoId || ref, orgId, plan, valor, resultado]);
+      if (!resultado) for (const m of pq.modulos) { info.modulos = info.modulos || {}; if (info.modulos[m]) reg.yaActivo = (reg.yaActivo || []).concat(m); info.modulos[m] = true; (info.compras = info.compras || []).push({ modulo: m, pagoId: reg.pagoId, fecha: reg.fecha, valor: MODULOS[m] }); }
+      if (!resultado) {
+        reg.factura = { estado: "pendiente", desde: new Date().toISOString() }; // la factura electrónica queda pendiente en la misma transacción
+        (info.pagos = info.pagos || []).push(reg); if (info.pagos.length > 200) info.pagos = info.pagos.slice(-200);
+        resultado = { aplicado: true, pagadoHasta: info.pagadoHasta, modulos: pq.modulos, ...(pq.ia ? { creditosIA: IA_PAQUETES[pq.ia].creditos, iaVence: reg.iaVence } : {}) };
+      }
+      await cli.query("update orgs set info=$1, actualizado=now() where id=$2", [info, orgId]);
+      await cli.query("insert into pagos_bold(pago_id,org_id,plan,valor,resultado) values($1,$2,$3,$4,$5) on conflict do nothing", [pagoId || ref, orgId, plan, valor, resultado]);
+      await cli.query("commit");
+      const ce = cache.get(orgId); if (ce) { ce.info = info; ce.version = Date.now(); }
+    } catch (er) { await cli.query("rollback").catch(() => {}); resultado = null; throw er; } finally { cli.release(); }
+  });
+  if (repetido) return { ok: true, repetido: true };
   if (resultado.aplicado) enviarRecibo(orgId, { pagoId: pagoId || ref, plan, valor, pq, resultado }).catch(er => log("recibo", er.message));
   avisarSA(resultado.paraRevisar ? `Pago Bold para revisar en ${e.info.nombre}: $${valor.toLocaleString("es-CO")} no cubre ${plan}.` : `Pago Bold de ${e.info.nombre}: ${plan} por $${valor.toLocaleString("es-CO")}.`);
   log("Pago Bold", orgId, pagoId || ref, JSON.stringify(resultado));
@@ -630,7 +670,6 @@ function conceptosPago(info, pq) { const L = [];
 async function enviarRecibo(orgId, { pagoId, valor, pq, resultado }) {
   const e = await cargar(orgId); if (!e) return;
   const fac = e.cols.config.get("facturacion") || null; const L = conceptosPago(e.info, pq);
-  await cambiarInfo(orgId, info => { const r = (info.pagos || []).find(x => x.pagoId === pagoId); if (r) r.factura = { estado: "pendiente", desde: new Date().toISOString() }; });
   avisarSA(`Factura electrónica por emitir: ${e.info.nombre}${fac && fac.nit ? ` (NIT ${fac.nit})` : " (sin datos de facturación)"} · ${pesos(valor)} · pago ${pagoId}.`);
   const ad = await q("select email,nombre from usuarios where org_id=$1 and rol='admin' and activo and bloqueo_motivo is null", [orgId]);
   const filas = L.map(([c, v]) => `<tr><td style="padding:6px 0;border-bottom:1px solid #DCE5EE">${escH(c)}</td><td style="padding:6px 0;border-bottom:1px solid #DCE5EE;text-align:right">${pesos(v)}</td></tr>`).join("");
@@ -766,7 +805,7 @@ app.post("/api/antecedentes/buscar", sesion, envolver(empresaActiva), envolver(a
     if (cpc) intentos.push([grupos.slice(0, Math.max(2, Math.min(grupos.length, 3))), ""]);
     for (const [g, c] of intentos) {
       const cq = consultaOPS(g, c); if (!cq || cq === usada) continue;
-      const o = await pedir(cq); if (o.error) break;
+      const o = await pedir(cq); if (o.error) { out = { ...out, error: o.error, code: o.code }; break; } // ECC: una falla no se muestra como «0 documentos»
       if (o.total) { out = o; usada = cq; aviso = `Con todos los conceptos juntos no apareció nada; Patent-IA amplió la búsqueda usando ${g.length === 1 ? "el primer concepto" : `los ${g.length} primeros conceptos`}${cpc && !c ? " y sin la clasificación CPC" : ""}. Revise con cuidado: puede haber documentos menos parecidos.`; break; }
     }
   }
@@ -787,14 +826,28 @@ function leerPalabrasIA(txt) {
   return pares.length ? { conceptos: pares, cpc: (s.match(/\b[A-H]\d{2}[A-Z]\b/g) || []).slice(0, 2) } : null;
 }
 /* Palabras en inglés y sinónimos para buscar (consulta corta a la IA, la paga la plataforma: no gasta créditos de la empresa) */
+// ECC: la IA que paga la plataforma tiene su propio tope mensual (no se come el cupo de la IA que pagan los clientes),
+// solo la usan administradores e investigadores, y las empresas en prueba gratis tienen menos usos al día.
+const IA_TOPE_PLATAFORMA = +(ENV.IA_TOPE_PLATAFORMA_USD || 10);
+const enPruebaGratis = info => !info.interna && !!(info.prueba && !info.prueba.terminada);
+function puedeIAPlataforma(req, res) { if (["consulta", "cliente"].includes(req.u.rol)) { err(res, 403, "Su usuario es de solo consulta."); return false; } return true; }
+async function reservarPlataforma(p) {
+  const mes = mesCO(), mp = mes + "|plataforma";
+  await q("insert into ia_gasto(mes) values($1),($2) on conflict do nothing", [mes, mp]);
+  const a = await q("update ia_gasto set usd=usd+$2, llamadas=llamadas+1 where mes=$1 and usd+$2 <= $3 returning usd", [mp, p, IA_TOPE_PLATAFORMA]);
+  if (!a.rows.length) return null;
+  const b = await q("update ia_gasto set usd=usd+$2, llamadas=llamadas+1 where mes=$1 and usd+$2 <= $3 returning usd", [mes, p, IA_TOPE_USD_MES]);
+  if (!b.rows.length) { await q("update ia_gasto set usd=greatest(0,usd-$2), llamadas=greatest(0,llamadas-1) where mes=$1", [mp, p]).catch(e => log("ia_gasto", e.message)); return null; }
+  return real => q("update ia_gasto set usd=greatest(0,usd+$2) where mes = any($1)", [[mes, mp], real - p]).catch(e => log("ia_gasto ajuste", e.message));
+}
 app.post("/api/antecedentes/palabras", sesion, envolver(empresaActiva), envolver(async (req, res) => {
   if (!ANTHROPIC_KEY) return err(res, 503, "La sugerencia automática no está disponible. Escriba usted las palabras en inglés.");
-  if (!limitar("pal:" + req.u.org_id, 25, 60 * 24) || !limitar("palm:" + req.u.org_id, 5, 1)) return err(res, 429, "Ya pidió muchas sugerencias hoy. Escriba usted las palabras en inglés.", { code: "rate_limited" });
+  if (!puedeIAPlataforma(req, res)) return;
+  if (!limitar("pal:" + req.u.org_id, enPruebaGratis(req.org.info) ? 8 : 25, 60 * 24) || !limitar("palm:" + req.u.org_id, 5, 1)) return err(res, 429, "Ya pidió muchas sugerencias hoy. Escriba usted las palabras en inglés.", { code: "rate_limited" });
   const t = k => String(req.body[k] || "").slice(0, 1200);
   if ((t("titulo") + t("problema") + t("solucion")).trim().length < 15) return err(res, 400, "Complete primero el título, el problema y la solución en la Ficha.");
-  const mes = mesCO(), presupuesto = 0.01; await q("insert into ia_gasto(mes) values($1) on conflict do nothing", [mes]);
-  const cupo = await q("update ia_gasto set usd=usd+$2, llamadas=llamadas+1 where mes=$1 and usd+$2 <= $3 returning usd", [mes, presupuesto, IA_TOPE_USD_MES]);
-  if (!cupo.rows.length) return err(res, 503, "La sugerencia automática está en pausa este mes. Escriba usted las palabras en inglés.");
+  const presupuesto = 0.01, ajustar = await reservarPlataforma(presupuesto);
+  if (!ajustar) return err(res, 503, "La sugerencia automática está en pausa este mes. Escriba usted las palabras en inglés.");
   const M = IA_MODELOS.default;
   const prompt = `Eres un buscador profesional de patentes. Para buscar antecedentes de este invento en bases de patentes (búsqueda en título y resumen, en inglés), propone 3 CONCEPTOS clave en este orden: 1) qué es el objeto (ej. chaleco), 2) el elemento técnico que lo hace funcionar (ej. cámaras de aire), 3) para qué sirve o el efecto (ej. presión, calmar). Para cada concepto da el nombre corto en español y de 3 a 4 términos en inglés que usan las patentes, PREFERIBLEMENTE DE UNA SOLA PALABRA (sinónimos amplios; usa * al final para variantes, ej. inflat*, garment*); evita frases largas y marcas. Propón también 1 o 2 códigos CPC probables (solo subclase, ej. A61H).
 Título: ${t("titulo")}
@@ -815,7 +868,7 @@ CPC: A61H, A41D`;
       const txt = (x.content || []).filter(b => b.type === "text").map(b => b.text).join(""); j = leerPalabrasIA(txt); }
     else log("palabras IA", r.status);
   } catch (e) { log("palabras IA", e.message); }
-  await q("update ia_gasto set usd=greatest(0,usd+$2) where mes=$1", [mes, costo - presupuesto]).catch(() => {});
+  await ajustar(costo);
   const C = listaOPS(j && j.conceptos).slice(0, 5).map(c => ({ es: String((c && c.es) || "").slice(0, 60), en: String((c && c.en) || "").split(/[,;]/).map(terminoOPS).filter(Boolean).slice(0, 4).join(", ") })).filter(c => c.en);
   if (!C.length) return err(res, 502, "No se pudieron sugerir las palabras. Escríbalas usted.");
   res.json({ conceptos: C, cpc: listaOPS(j.cpc).map(x => String(x).toUpperCase().replace(/\s+/g, "")).filter(x => /^[A-H]\d{2}[A-Z]$/.test(x)).slice(0, 2) });
@@ -835,14 +888,14 @@ function leerAnalisisIA(txt, nums) {
 }
 app.post("/api/antecedentes/analizar", sesion, envolver(empresaActiva), envolver(async (req, res) => {
   if (!ANTHROPIC_KEY) return err(res, 503, "La lectura en español no está disponible por ahora.");
-  if (!limitar("ana:" + req.u.org_id, 40, 60 * 24) || !limitar("anam:" + req.u.org_id, 6, 1)) return err(res, 429, "Ya pidió muchas lecturas hoy. Revise los documentos uno por uno.", { code: "rate_limited" });
+  if (!puedeIAPlataforma(req, res)) return;
+  if (!limitar("ana:" + req.u.org_id, enPruebaGratis(req.org.info) ? 6 : 40, 60 * 24) || !limitar("anam:" + req.u.org_id, 6, 1)) return err(res, 429, "Ya pidió muchas lecturas hoy. Revise los documentos uno por uno.", { code: "rate_limited" });
   const t = k => String(req.body[k] || "").slice(0, 1200);
   const docs = (Array.isArray(req.body.docs) ? req.body.docs : []).slice(0, 25).map(d => ({ numero: String(d && d.numero || "").slice(0, 30), titulo: String(d && d.titulo || "").slice(0, 300), resumen: String(d && d.resumen || "").slice(0, 900) })).filter(d => d.numero);
   if (!docs.length) return err(res, 400, "No hay documentos para leer.");
   const rasgos = (Array.isArray(req.body.rasgos) ? req.body.rasgos : []).slice(0, 20).map(r => ({ k: String(r && r.k || "").replace(/[^a-z0-9_]/gi, "").slice(0, 12), t: String(r && r.t || "").slice(0, 160) })).filter(r => r.k && r.t);
-  const mes = mesCO(), presupuesto = 0.03; await q("insert into ia_gasto(mes) values($1) on conflict do nothing", [mes]);
-  const cupo = await q("update ia_gasto set usd=usd+$2, llamadas=llamadas+1 where mes=$1 and usd+$2 <= $3 returning usd", [mes, presupuesto, IA_TOPE_USD_MES]);
-  if (!cupo.rows.length) return err(res, 503, "La lectura en español está en pausa este mes. Revise los documentos uno por uno.");
+  const presupuesto = 0.03, ajustar = await reservarPlataforma(presupuesto);
+  if (!ajustar) return err(res, 503, "La lectura en español está en pausa este mes. Revise los documentos uno por uno.");
   const M = IA_MODELOS.default;
   const prompt = `Eres un examinador de patentes que ayuda a un inventor colombiano que no lee inglés.
 INVENTO
@@ -867,18 +920,18 @@ Juzga solo con lo que dice el título y el resumen; no inventes.`;
       const txt = (x.content || []).filter(b => b.type === "text").map(b => b.text).join(""); out = leerAnalisisIA(txt, docs.map(d => d.numero)); if (!Object.keys(out).length) log("analizar IA formato", x.stop_reason, JSON.stringify((x.content || []).map(b => b.type)), JSON.stringify(x.usage || {}), txt.slice(0, 300).replace(/\s+/g, " ")); }
     else log("analizar IA", r.status);
   } catch (e) { log("analizar IA", e.message); }
-  await q("update ia_gasto set usd=greatest(0,usd+$2) where mes=$1", [mes, costo - presupuesto]).catch(() => {});
+  await ajustar(costo);
   const claves = new Set(rasgos.map(r => r.k)); for (const v of Object.values(out)) v.ras = v.ras.filter(k => claves.has(k));
   if (!Object.keys(out).length) return err(res, 502, "No se pudo leer los documentos en español. Revíselos uno por uno.");
   res.json({ analisis: out });
 }));
 app.post("/api/ia", sesion, sinControl, envolver(empresaActiva), envolver(async (req, res) => {
-  if (req.u.rol === "consulta") return err(res, 403, "Su usuario es solo de consulta: no puede usar la IA.");
+  if (req.u.rol === "consulta" || req.u.rol === "cliente") return err(res, 403, "Su usuario es solo de consulta: no puede usar la IA."); // ECC: el cliente del despacho no gasta créditos
   if (!ANTHROPIC_KEY) return err(res, 503, "La IA no está disponible en este momento.", { ia: "servicio" });
   const prompt = String(req.body.prompt || ""); const nivel = req.body.nivel === "complex" ? "complex" : "default"; const M = IA_MODELOS[nivel];
   if (prompt.length < 5) return err(res, 400, "Falta el pedido.");
   // filtro propio sin costo: una pregunta libre que no es del tema no se envía a la IA ni gasta créditos
-  if (req.body.pregunta !== undefined && !temaPatentes(String(req.body.pregunta), String(req.body.contexto || ""))) return err(res, 422, "Esa pregunta no parece de su proyecto ni de propiedad intelectual, así que no se envió a la IA ni se descontaron créditos. Pregunte sobre su invento, la protección, la solicitud ante la SIC, la venta o la licencia.", { code: "fuera_tema" });
+  if (req.body.pregunta !== undefined ? !temaPatentes(String(req.body.pregunta), String(req.body.contexto || "")) : !temaPatentes(prompt.slice(0, 6000), "")) return err(res, 422, "Esa pregunta no parece de su proyecto ni de propiedad intelectual, así que no se envió a la IA ni se descontaron créditos. Pregunte sobre su invento, la protección, la solicitud ante la SIC, la venta o la licencia.", { code: "fuera_tema" });
   if (prompt.length > 40000) return err(res, 413, "El texto es demasiado largo para enviarlo de una vez. Acórtelo.", { code: "prompt_too_large" });
   if (!limitar("ia:" + req.u.org_id, 20, 1) || !limitar("iah:" + req.u.org_id, 300, 60)) return err(res, 429, "Muchas consultas seguidas. Espere un momento.", { code: "rate_limited" });
   // costo en US$ por token y tope de salida que cabe en los créditos reservados
@@ -906,6 +959,9 @@ app.post("/api/ia", sesion, sinControl, envolver(empresaActiva), envolver(async 
   } catch (e) { // tiempo agotado o corte: Anthropic puede cobrar igual, así que se cobra lo reservado (nunca se pierde dinero)
     log("IA", e.message); await cambiarInfo(req.u.org_id, info => { info.ia.usados = (info.ia.usados || 0) + reservados; }).catch(() => {});
     return err(res, 504, `La IA tardó demasiado y se cortó (se descontaron ${reservados} crédito(s)). Pida algo más corto o intente de nuevo.`, { code: "ia" }); }
+  if (!j || !j.usage || !(j.content || []).some(b => b.type === "text" && b.text)) { // ECC: respuesta vacía o ilegible: no se cobran los créditos reservados
+    log("IA respuesta vacía", JSON.stringify(j || {}).slice(0, 200)); await devolver(reservados - 1); await cambiarInfo(req.u.org_id, info => { info.ia.usados = (info.ia.usados || 0) + 1; }).catch(e => log("ia usados", e.message));
+    await ajustarGasto(IA_USD_CREDITO - presupuesto); return err(res, 502, "La IA respondió vacío. Se descontó solo 1 crédito; intente de nuevo.", { code: "ia" }); }
   const uso = j.usage || {}; const costo = (uso.input_tokens || tokIn) * pin + (uso.output_tokens || maxTokens) * pout;
   const cobrados = Math.min(reservados, Math.max(1, Math.ceil(costo / IA_USD_CREDITO - 1e-9)));
   await devolver(reservados - cobrados);
@@ -1004,7 +1060,7 @@ app.post("/api/super/cuentas/:id/enlace", sesion, soloSuper, envolver(async (req
   if (!limitar("saenlace:" + req.params.id, 3, 60)) return err(res, 429, "Ya se envió varias veces. Espere una hora.");
   const enlace = await enviarEnlace(rows[0].email, rows[0].clave_hash ? "recuperar" : "invitacion");
   avisarSA(`Superadministrador envió un enlace de clave a ${rows[0].email}.`);
-  res.json({ ok: true, destino: aDueno(rows[0].email) ? ocultarCorreo(DUENO_CORREO) : ocultarCorreo(rows[0].email), ...(MODO_PRUEBA && typeof enlace === "string" ? { enlace } : {}) });
+  res.json({ ok: true, correoEnviado: enlace !== false, destino: aDueno(rows[0].email) ? ocultarCorreo(DUENO_CORREO) : ocultarCorreo(rows[0].email), ...(MODO_PRUEBA && typeof enlace === "string" ? { enlace } : {}) });
 }));
 app.post("/api/super/cuentas/:id/bloquear", sesion, soloSuper, envolver(async (req, res) => {
   const { rows } = await q("select email,org_id from usuarios where id=$1", [req.params.id]); if (!rows.length) return err(res, 404, "Cuenta no encontrada.");
@@ -1072,16 +1128,19 @@ async function correosPrueba() {
 /* Correos de plazos legales: 30, 7 y 1 día antes y el mismo día, al administrador y a quienes él elija.
    La empresa puede apagarlos en Mi empresa. Un mismo aviso nunca se manda dos veces (tabla correos_hechos). */
 const UMBRALES_PLAZO = [30, 7, 1, 0];
+// ECC: cada aviso se ata al umbral (30/7/1/0) y no al número exacto de días: si un día no salió (Brevo, cupo, servidor),
+// sale al día siguiente en vez de perderse para siempre
+const umbralDe = d => { if (!(d >= 0)) return null; const u = [...UMBRALES_PLAZO].sort((a, b) => a - b).find(x => d <= x); return u === undefined ? null : u; };
 function plazosPorAvisar(e, hoy) {
   const L = []; const lic = [...e.cols.licencias.values()];
   for (const [pid, p] of e.cols.proyectos) {
     if (!p || ["cerrado", "descartado"].includes(p.etapa)) continue;
-    let ev = []; try { ev = M.eventos(p); } catch (er) { ev = []; }
+    let ev = []; try { ev = M.eventos(p); } catch (er) { ev = []; log("plazos: proyecto con datos dañados", pid, er.message); }
     for (const x of ev) { if (x.hecho || x.info || x.estimado || !M.valida(x.vence)) continue; if (x.clave === "explotacion" && lic.some(l => l.proyectoId === pid && l.etapa === "firmado")) continue;
-      const d = diasEntre(hoy, x.vence); if (UMBRALES_PLAZO.includes(d)) L.push({ clave: `${pid}|${x.clave}|${x.vence}|${d}`, proyecto: p, tipo: x.tipo, vence: x.vence, dias: d, critico: !!x.critico, norma: x.norma || "" }); }
+      const d = diasEntre(hoy, x.vence), u = umbralDe(d); if (u !== null) L.push({ clave: `${pid}|${x.clave}|${x.vence}|u${u}`, proyecto: p, tipo: x.tipo, vence: x.vence, dias: d, critico: !!x.critico, norma: x.norma || "" }); }
   }
   for (const [tid, t] of e.cols.tramites) { if (!t || t.estado === "hecho" || !M.valida(t.vence)) continue; const p = e.cols.proyectos.get(t.proyectoId); if (!p || ["cerrado", "descartado"].includes(p.etapa)) continue;
-    const d = diasEntre(hoy, t.vence); if (UMBRALES_PLAZO.includes(d)) L.push({ clave: `t:${tid}|${t.vence}|${d}`, proyecto: p, tipo: t.tipo || "Tarea", vence: t.vence, dias: d, critico: false, norma: "" }); }
+    const d = diasEntre(hoy, t.vence), u = umbralDe(d); if (u !== null) L.push({ clave: `t:${tid}|${t.vence}|u${u}`, proyecto: p, tipo: t.tipo || "Tarea", vence: t.vence, dias: d, critico: false, norma: "" }); }
   return L.sort((a, b) => a.dias - b.dias);
 }
 async function correosPlazos() {
@@ -1134,31 +1193,43 @@ async function correosCobro() {
 
 /* ---------- tareas diarias (las llama cron-job.org) ---------- */
 async function tareasDiarias() {
-  await q("delete from sesiones where expira<now()"); await q("delete from enlaces where expira<now() - interval '1 day'");
-  await q("delete from contador_correos where dia < $1", [new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)]);
-  await q("delete from avisos_sa where leido and creado < now() - interval '60 days'");
+  const limpiar = sql => q(...sql).catch(e => log("limpieza diaria", e.message));
+  await limpiar(["delete from sesiones where expira<now()"]); await limpiar(["delete from enlaces where expira<now() - interval '1 day'"]);
+  await limpiar(["delete from contador_correos where replace(dia,'cron:','') < $1", [new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)]]);
+  await limpiar(["delete from avisos_sa where (leido and creado < now() - interval '60 days') or creado < now() - interval '180 days'"]);
   // la clave de Brevo caduca tras 30 días sin uso: una consulta diaria (sin enviar correo) la mantiene viva; sirve con claves de solo "Emails transaccionales"
-  if (BREVO_KEY) fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1", { headers: { "api-key": BREVO_KEY, accept: "application/json" } }).then(r => { if (r.status === 401) avisarSA("La clave de Brevo de Patent-IA no es válida (401): revísela en Render."); }).catch(() => {});
+  if (BREVO_KEY) fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1", { signal: AbortSignal.timeout(15000), headers: { "api-key": BREVO_KEY, accept: "application/json" } }).then(r => { if (!r.ok) { log("Brevo diario", r.status); if (r.status === 401 || r.status === 403) avisarSA(`La clave de Brevo de Patent-IA no sirve (${r.status}): revísela en el servidor.`); } }).catch(e => log("Brevo diario", e.message));
   for (const [id, o] of cache) if (Date.now() - (o.usado || 0) > 2 * 36e5) cache.delete(id);
-  await q("delete from correos_hechos where creado < now() - interval '400 days'");
-  const prueba = await correosPrueba(); const cobro = await correosCobro(); const plazos = await correosPlazos();
+  await limpiar(["delete from correos_hechos where creado < now() - interval '400 days'"]);
+  // ECC: los plazos legales van primero (antes se quedaban sin cupo de correo) y cada tarea falla por separado
+  const paso = async (nombre, fn) => { try { return await fn(); } catch (e) { log("tarea diaria", nombre, e.message); avisarSA(`Patent-IA: falló la tarea diaria «${nombre}» (${e.message}).`); return "error"; } };
+  const plazos = await paso("avisos de plazos", correosPlazos); const prueba = await paso("correos de prueba", correosPrueba); const cobro = await paso("correos de cobro", correosCobro);
   return { prueba, cobro, plazos };
 }
 app.post("/api/cron/diario", envolver(async (req, res) => {
-  if (!CLAVE_CRON || req.query.clave !== CLAVE_CRON) return err(res, 403, "No autorizado.");
-  res.json({ ok: true, correos: await tareasDiarias() });
+  const clave = String(req.headers["x-clave-cron"] || req.query.clave || "");
+  if (!CLAVE_CRON || clave.length !== CLAVE_CRON.length || !crypto.timingSafeEqual(Buffer.from(clave), Buffer.from(CLAVE_CRON))) return err(res, 403, "No autorizado.");
+  const r = await correrDiarias(); res.json({ ok: true, ...(r ? { correos: r } : { yaHecho: true }) });
 }));
+// ECC: una sola marca por día para el despertador externo y el interno (antes podían correr a la vez y duplicar correos);
+// si la tarea falla, la marca se quita para reintentar a los 20 minutos
+async function correrDiarias() {
+  const marca = "cron:" + hoyCO();
+  const r = await q("insert into contador_correos(dia,n) values($1,0) on conflict(dia) do nothing returning dia", [marca]);
+  if (!r.rows.length) return null;
+  try { return await tareasDiarias(); } catch (e) { await q("delete from contador_correos where dia=$1", [marca]).catch(() => {}); throw e; }
+}
 /* Tareas diarias automáticas: el despertador de GitHub Actions mantiene el servidor despierto de 5 a. m. a 11 p. m.;
    cada 20 minutos se revisa si ya se hicieron hoy (desde las 7 a. m. de Bogotá). La marca queda en la base, así no se repiten tras un reinicio. */
 async function revisarDiarias() {
   try {
     const hora = new Date(Date.now() - 5 * 3600e3).getUTCHours(); if (hora < 7) return;
-    const r = await q("insert into contador_correos(dia,n) values($1,0) on conflict(dia) do nothing returning dia", ["cron:" + hoyCO()]);
-    if (!r.rows.length) return;
-    const n = await tareasDiarias(); log("Tareas diarias hechas; correos:", JSON.stringify(n));
-  } catch (e) { log("tareas diarias", e.message); }
+    const n = await correrDiarias(); if (n) log("Tareas diarias hechas; correos:", JSON.stringify(n));
+  } catch (e) { log("tareas diarias", e.message); avisarSA("Patent-IA: fallaron las tareas diarias (" + e.message + "); se reintentan en 20 minutos."); }
 }
 
 app.use((req, res) => err(res, 404, "No encontrado."));
+// ECC: errores del cuerpo (JSON dañado o demasiado grande) también se responden en JSON y en español
+app.use((e, req, res, next) => { if (res.headersSent) return next(e); if (e && e.type === "entity.too.large") return err(res, 413, "Lo que envió es demasiado grande."); if (e && e.type === "entity.parse.failed") return err(res, 400, "Datos dañados: recargue la página e intente de nuevo."); log("ERROR", req.method, req.path, e && (e.stack || e)); err(res, 500, "Ocurrió un error en el servidor. Intente de nuevo."); });
 if (require.main === module) preparar().then(() => { app.listen(PUERTO, () => log(`Patent-IA servidor en el puerto ${PUERTO}`)); setTimeout(revisarDiarias, 60e3); setInterval(revisarDiarias, 20 * 60e3).unref(); }).catch(e => { console.error("No se pudo iniciar:", e); process.exit(1); });
 module.exports = { plazosPorAvisar, conceptosPago, estadoPago, interpretarPlan, sumarMesFin, finMes, normEmpresa, IA_PAQUETES, phTrasPago, iaVigentes, temaPatentes, tomarIA, devolverIA, lotesIA };
